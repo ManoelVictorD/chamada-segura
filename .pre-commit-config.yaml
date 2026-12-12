@@ -1,0 +1,6 @@
+# Pre-commit (baseline A45): segredo barrado antes do commit.
+repos:
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.28.0
+    hooks:
+      - id: gitleaks

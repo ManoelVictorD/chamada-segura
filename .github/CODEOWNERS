@@ -1,0 +1,3 @@
+# Workflows e configuração de segurança exigem revisão do mantenedor (A34).
+.github/workflows/ @ManoelVictorD
+.gitleaks.toml @ManoelVictorD

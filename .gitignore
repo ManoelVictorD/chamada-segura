@@ -1,0 +1,22 @@
+# Dependências e build
+node_modules/
+dist/
+dist-electron/
+release/
+coverage/
+*.tsbuildinfo
+
+# Dados locais da escola — NUNCA entram no repo (alunos e registros
+# vivem só na máquina da escola; é dado pessoal de criança/adolescente).
+chamada-segura-estado.json
+chamada-segura-data/
+
+# SO / editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Logs
+*.log
+npm-debug.log*
