@@ -1,26 +1,102 @@
 // Chamada Segura — processo main do Electron.
 //
 // O estado (turmas, alunos, registros, auditoria) vive num único arquivo
-// JSON na pasta de dados do usuário, gravado de forma atômica. O renderer
-// nunca toca o disco: toda leitura/escrita passa por IPC com validação
-// Zod aqui no main (baseline D2 — nunca se confia no renderer). Nenhuma
-// requisição de rede é feita pelo app.
+// JSON na pasta de dados do usuário, gravado de forma atômica com fsync.
+// A âncora da trilha de auditoria vive em arquivo SEPARADO, assinada com
+// HMAC de chave fora do estado (safeStorage do SO quando disponível):
+// truncar/recomputar a trilha no arquivo de estado é detectado e a
+// gravação é recusada. O renderer nunca toca o disco: IPC validado aqui
+// (remetente + Zod). Nenhuma requisição de rede é feita pelo app.
 
-import { app, BrowserWindow, ipcMain, session, shell } from 'electron';
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { app, BrowserWindow, ipcMain, safeStorage, session, shell } from 'electron';
+import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import {
+  chmodSync, closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync,
+  openSync, readFileSync, renameSync, statSync, writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
+import { criarAncora, verificarTrilha } from '../src/lib/auditoria';
 import { estadoSchema } from '../src/lib/validate';
 
 const LIMITE_ESTADO_BYTES = 64 * 1024 * 1024;
+let janelaPrincipal: BrowserWindow | null = null;
 
-function caminhoEstado(): string {
+function dirDados(): string {
   const dir = app.getPath('userData');
   mkdirSync(dir, { recursive: true });
-  return join(dir, 'chamada-segura-estado.json');
+  return dir;
+}
+const caminhoEstado = () => join(dirDados(), 'chamada-segura-estado.json');
+const caminhoAncora = () => join(dirDados(), 'chamada-segura-ancora.json');
+const caminhoChave = () => join(dirDados(), 'chamada-segura-chave.bin');
+
+/** Chave HMAC fora do estado: safeStorage (keychain) ou arquivo 0600. */
+function chaveAncora(): Buffer {
+  const caminho = caminhoChave();
+  if (existsSync(caminho)) {
+    const bruto = readFileSync(caminho);
+    if (safeStorage.isEncryptionAvailable()) {
+      try {
+        return Buffer.from(safeStorage.decryptString(bruto), 'hex');
+      } catch {
+        // Chave ilegível: gera outra (âncora antiga deixa de conferir e
+        // o app avisa — nunca aceita em silêncio).
+      }
+    } else if (bruto.length === 32) {
+      return bruto;
+    }
+  }
+  const chave = randomBytes(32);
+  const conteudo = safeStorage.isEncryptionAvailable()
+    ? safeStorage.encryptString(chave.toString('hex'))
+    : chave;
+  writeFileSync(caminho, conteudo, { mode: 0o600 });
+  chmodSync(caminho, 0o600);
+  return chave;
+}
+
+interface AncoraAssinada { total: number; hashCabeca: string; hmac: string }
+
+function assinarAncora(total: number, hashCabeca: string): string {
+  return createHmac('sha256', chaveAncora()).update(`${total}|${hashCabeca}`).digest('hex');
+}
+
+function lerAncora(): AncoraAssinada | null {
+  try {
+    const parsed = JSON.parse(readFileSync(caminhoAncora(), 'utf-8')) as AncoraAssinada;
+    if (typeof parsed.total !== 'number' || typeof parsed.hashCabeca !== 'string') return null;
+    const esperado = Buffer.from(assinarAncora(parsed.total, parsed.hashCabeca));
+    const recebido = Buffer.from(String(parsed.hmac ?? ''));
+    if (esperado.length !== recebido.length || !timingSafeEqual(esperado, recebido)) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+function gravarAtomico(caminho: string, conteudo: string): void {
+  const temporario = `${caminho}.${randomBytes(6).toString('hex')}.tmp`;
+  const fd = openSync(temporario, 'wx', 0o600);
+  try {
+    writeFileSync(fd, conteudo, 'utf-8');
+    fsyncSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+  renameSync(temporario, caminho);
+  chmodSync(caminho, 0o600);
+  const dirFd = openSync(dirDados(), 'r');
+  try { fsyncSync(dirFd); } finally { closeSync(dirFd); }
+}
+
+function remetenteValido(evento: Electron.IpcMainInvokeEvent): boolean {
+  return janelaPrincipal !== null
+    && evento.sender === janelaPrincipal.webContents
+    && (evento.senderFrame?.url ?? '').startsWith('file://');
 }
 
 function criarJanela(): void {
-  const janela = new BrowserWindow({
+  janelaPrincipal = new BrowserWindow({
     width: 1220,
     height: 860,
     minWidth: 900,
@@ -35,12 +111,21 @@ function criarJanela(): void {
       allowRunningInsecureContent: false,
     },
   });
+  const janela = janelaPrincipal;
 
-  // Nunca navegar para fora nem abrir janela nova a partir do renderer.
-  janela.webContents.on('will-navigate', (evento) => evento.preventDefault());
+  // Navegação só para o próprio arquivo (reload permitido); resto fora.
+  janela.webContents.on('will-navigate', (evento, url) => {
+    if (!url.startsWith('file://')) evento.preventDefault();
+  });
   janela.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith('https://github.com/ManoelVictorD/chamada-segura')) {
-      void shell.openExternal(url);
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === 'https:' && parsed.hostname === 'github.com'
+        && parsed.pathname.startsWith('/ManoelVictorD/chamada-segura')) {
+        void shell.openExternal(url);
+      }
+    } catch {
+      // URL inválida: nega sem quebrar.
     }
     return { action: 'deny' };
   });
@@ -48,59 +133,91 @@ function criarJanela(): void {
   void janela.loadFile(join(__dirname, '..', '..', 'dist', 'index.html'));
 }
 
-app.whenReady().then(() => {
-  // CSP também por header na sessão do desktop (defesa em profundidade;
-  // a meta CSP do index.html continua valendo na demo web).
-  session.defaultSession.webRequest.onHeadersReceived((detalhes, callback) => {
-    callback({
-      responseHeaders: {
-        ...detalhes.responseHeaders,
-        'Content-Security-Policy': [
-          "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
-        ],
-        'X-Content-Type-Options': ['nosniff'],
-        'Referrer-Policy': ['no-referrer'],
-      },
-    });
-  });
-
-  ipcMain.handle('estado:carregar', () => {
-    const caminho = caminhoEstado();
-    if (!existsSync(caminho)) return null;
-    try {
-      const bruto = readFileSync(caminho, 'utf-8');
-      if (bruto.length > LIMITE_ESTADO_BYTES) return null;
-      const parsed = estadoSchema.safeParse(JSON.parse(bruto));
-      return parsed.success ? parsed.data : null;
-    } catch {
-      return null;
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (janelaPrincipal) {
+      if (janelaPrincipal.isMinimized()) janelaPrincipal.restore();
+      janelaPrincipal.focus();
     }
   });
 
-  ipcMain.handle('estado:salvar', (_evento, estado: unknown) => {
-    const parsed = estadoSchema.safeParse(estado);
-    if (!parsed.success) return false;
-    const conteudo = JSON.stringify(parsed.data);
-    if (conteudo.length > LIMITE_ESTADO_BYTES) return false;
-    const caminho = caminhoEstado();
-    const temporario = `${caminho}.tmp`;
-    writeFileSync(temporario, conteudo, { encoding: 'utf-8', mode: 0o600 });
-    renameSync(temporario, caminho); // escrita atômica: nunca arquivo pela metade
-    return true;
+  app.whenReady().then(() => {
+    session.defaultSession.webRequest.onHeadersReceived((detalhes, callback) => {
+      callback({
+        responseHeaders: {
+          ...detalhes.responseHeaders,
+          'Content-Security-Policy': [
+            "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+          ],
+          'X-Content-Type-Options': ['nosniff'],
+          'Referrer-Policy': ['no-referrer'],
+        },
+      });
+    });
+
+    ipcMain.handle('estado:carregar', (evento) => {
+      if (!remetenteValido(evento)) return { estado: null, corrompido: false, ancoraOk: false };
+      const caminho = caminhoEstado();
+      if (!existsSync(caminho)) return { estado: null, corrompido: false, ancoraOk: true };
+      try {
+        if (statSync(caminho).size > LIMITE_ESTADO_BYTES) throw new Error('estado grande demais');
+        const parsed = estadoSchema.safeParse(JSON.parse(readFileSync(caminho, 'utf-8')));
+        if (!parsed.success) throw new Error('estado inválido');
+        const ancora = lerAncora();
+        const ancoraOk = ancora === null
+          || verificarTrilha(parsed.data.auditoria, ancora).integra;
+        return { estado: parsed.data, corrompido: false, ancoraOk };
+      } catch {
+        // Corrompido: preserva cópia datada e avisa — nunca sobrescreve
+        // o original recuperável com a demonstração.
+        try {
+          const copia = `${caminho}.corrompido-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+          copyFileSync(caminho, copia);
+          chmodSync(copia, 0o600);
+        } catch { /* cópia é melhor esforço; o aviso continua */ }
+        return { estado: null, corrompido: true, ancoraOk: false };
+      }
+    });
+
+    ipcMain.handle('estado:salvar', (evento, estado: unknown) => {
+      if (!remetenteValido(evento)) return false;
+      const parsed = estadoSchema.safeParse(estado);
+      if (!parsed.success) return false;
+      const conteudo = JSON.stringify(parsed.data);
+      if (conteudo.length > LIMITE_ESTADO_BYTES) return false;
+      // Trilha truncada/recomputada contra a âncora assinada: recusa.
+      const ancoraAnterior = lerAncora();
+      if (ancoraAnterior
+        && !verificarTrilha(parsed.data.auditoria, ancoraAnterior).integra) {
+        return false;
+      }
+      try {
+        gravarAtomico(caminhoEstado(), conteudo);
+        const ancora = criarAncora(parsed.data.auditoria);
+        gravarAtomico(caminhoAncora(), JSON.stringify({
+          ...ancora, hmac: assinarAncora(ancora.total, ancora.hashCabeca),
+        }));
+        return true;
+      } catch {
+        return false;
+      }
+    });
+
+    ipcMain.handle('app:info', (evento) => {
+      if (!remetenteValido(evento)) return { version: '', platform: '' };
+      return { version: app.getVersion(), platform: process.platform };
+    });
+
+    criarJanela();
+
+    app.on('activate', () => {
+      if (BrowserWindow.getAllWindows().length === 0) criarJanela();
+    });
   });
 
-  ipcMain.handle('app:info', () => ({
-    version: app.getVersion(),
-    platform: process.platform,
-  }));
-
-  criarJanela();
-
-  app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) criarJanela();
+  app.on('window-all-closed', () => {
+    if (process.platform !== 'darwin') app.quit();
   });
-});
-
-app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') app.quit();
-});
+}

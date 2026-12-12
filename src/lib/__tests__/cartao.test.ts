@@ -7,8 +7,8 @@ import {
 const SEGREDO = 'a'.repeat(64);
 
 describe('codigoCartao', () => {
-  it('formato CS-XXXXXX-C', () => {
-    expect(codigoCartao('2026-6A01', SEGREDO)).toMatch(/^CS-[0-9A-HJKMNP-TV-Z]{6}-[0-9A-HJKMNP-TV-Z]$/);
+  it('formato CS-XXXXXXXXXX-C (50 bits)', () => {
+    expect(codigoCartao('2026-6A01', SEGREDO)).toMatch(/^CS-[0-9A-HJKMNP-TV-Z]{10}-[0-9A-HJKMNP-TV-Z]$/);
   });
   it('determinístico para mesma matrícula e segredo', () => {
     expect(codigoCartao('2026-6A01', SEGREDO)).toBe(codigoCartao('2026-6A01', SEGREDO));
@@ -37,12 +37,12 @@ describe('formatoValido / digitoVerificador', () => {
     expect(formatoValido(trocado)).toBe(false);
   });
   it('lixo é recusado sem exceção', () => {
-    for (const lixo of ['', 'oi', 'CS-123', 'XX-ABC123-D', 'CS-ABC123', 'CS-ABC123-DD']) {
+    for (const lixo of ['', 'oi', 'CS-123', 'XX-ABC123-D', 'CS-ABC123', 'CS-ABC1234567-DD']) {
       expect(formatoValido(lixo)).toBe(false);
     }
   });
   it('letras ambíguas I/L/O/U fora do alfabeto', () => {
-    expect(formatoValido('CS-ABCIOU-X')).toBe(false);
+    expect(formatoValido('CS-ABCIOU1234-X')).toBe(false);
   });
   it('dígito verificador é estável', () => {
     expect(digitoVerificador('ABC123')).toBe(digitoVerificador('ABC123'));

@@ -90,9 +90,9 @@ try {
   await page.getByText(/presente registrado/).waitFor({ timeout: 20000 });
 
   // 3. Código de cartão inválido é recusado com aviso (sem erro no console).
-  await page.locator('#codigo-cartao').fill('CS-000000-0');
+  await page.locator('#codigo-cartao').fill('CS-0000000000-0');
   await page.getByRole('button', { name: 'Registrar presença' }).click();
-  await page.getByText(/Código (inválido|não pertence)/).waitFor({ timeout: 20000 });
+  await page.getByText(/Código não reconhecido/).waitFor({ timeout: 20000 });
 
   // 4. Cartões dos alunos.
   await page.getByRole('button', { name: 'Cartões dos alunos' }).click();

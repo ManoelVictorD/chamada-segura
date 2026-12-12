@@ -23,17 +23,23 @@ export interface ResumoAluno {
 
 const contaPresenca = (s: StatusChamada) => s === 'presente' || s === 'atraso';
 
-export function resumirAluno(alunoId: string, registros: Registro[]): ResumoAluno {
-  const doAluno = registros
-    .filter((r) => r.alunoId === alunoId)
-    .sort((a, b) => a.data.localeCompare(b.data));
+const STATUS_VALIDOS = new Set(['presente', 'falta', 'atraso', 'justificado']);
+
+function resumirDeLista(doAlunoBruto: Registro[], alunoId: string, referenciaIso?: string): ResumoAluno {
+  // Deduplica por (aluno, data) — vale o último registro — e ignora
+  // status desconhecido em vez de contá-lo como justificado.
+  const porData = new Map<string, Registro>();
+  for (const r of doAlunoBruto) {
+    if (STATUS_VALIDOS.has(r.status)) porData.set(r.data, r);
+  }
+  const doAluno = [...porData.values()].sort((a, b) => a.data.localeCompare(b.data));
   let presentes = 0, faltas = 0, atrasos = 0, justificados = 0;
   let sequencia = 0, maior = 0;
   for (const r of doAluno) {
     if (r.status === 'presente') presentes++;
     else if (r.status === 'falta') faltas++;
     else if (r.status === 'atraso') atrasos++;
-    else justificados++;
+    else if (r.status === 'justificado') justificados++;
     if (r.status === 'falta') {
       sequencia++;
       maior = Math.max(maior, sequencia);
@@ -42,7 +48,13 @@ export function resumirAluno(alunoId: string, registros: Registro[]): ResumoAlun
     }
   }
   const dias = doAluno.length;
-  const percentual = dias === 0 ? 100 : Math.round(((presentes + atrasos) / dias) * 1000) / 10;
+  const percentual = dias === 0 ? 0 : Math.round(((presentes + atrasos) / dias) * 1000) / 10;
+  // Risco de evasão exige recência: 3 faltas antigas, sem retorno nem
+  // registro recente, não acendem o alerta para sempre.
+  const ultimaData = doAluno.length ? doAluno[doAluno.length - 1].data : null;
+  const referencia = referenciaIso ?? ultimaData;
+  const recente = ultimaData !== null && referencia !== null &&
+    (Date.parse(`${referencia}T00:00:00Z`) - Date.parse(`${ultimaData}T00:00:00Z`)) <= 30 * 86400000;
   return {
     alunoId,
     diasLetivos: dias,
@@ -54,8 +66,25 @@ export function resumirAluno(alunoId: string, registros: Registro[]): ResumoAlun
     faltasConsecutivasAtuais: sequencia,
     maiorSequenciaFaltas: maior,
     abaixoDoMinimoLegal: dias >= 4 && percentual < 75,
-    riscoEvasao: sequencia >= 3,
+    riscoEvasao: sequencia >= 3 && recente,
   };
+}
+
+export function resumirAluno(
+  alunoId: string, registros: Registro[], referenciaIso?: string,
+): ResumoAluno {
+  return resumirDeLista(registros.filter((r) => r.alunoId === alunoId), alunoId, referenciaIso);
+}
+
+/** Agrupa registros por aluno uma única vez (sem O(alunos × registros)). */
+function agruparPorAluno(registros: Registro[]): Map<string, Registro[]> {
+  const mapa = new Map<string, Registro[]>();
+  for (const r of registros) {
+    const lista = mapa.get(r.alunoId);
+    if (lista) lista.push(r);
+    else mapa.set(r.alunoId, [r]);
+  }
+  return mapa;
 }
 
 export interface ResumoTurma {
@@ -69,7 +98,10 @@ export interface ResumoTurma {
 
 export function resumirTurma(turmaId: string, alunos: Aluno[], registros: Registro[]): ResumoTurma {
   const ativos = alunos.filter((a) => a.turmaId === turmaId && a.ativo);
-  const resumos = ativos.map((a) => resumirAluno(a.id, registros));
+  const porAluno = agruparPorAluno(registros);
+  const referencia = registros.reduce<string | undefined>(
+    (max, r) => (max === undefined || r.data > max ? r.data : max), undefined);
+  const resumos = ativos.map((a) => resumirDeLista(porAluno.get(a.id) ?? [], a.id, referencia));
   const comDias = resumos.filter((r) => r.diasLetivos > 0);
   const media = comDias.length === 0
     ? 100
@@ -122,8 +154,15 @@ export function presencaPorDia(
   registros: Registro[],
   turmaId: string,
 ): { data: string; percentual: number; total: number }[] {
+  const porData = new Map<string, Registro[]>();
+  for (const r of registros) {
+    if (r.turmaId !== turmaId) continue;
+    const lista = porData.get(r.data);
+    if (lista) lista.push(r);
+    else porData.set(r.data, [r]);
+  }
   return diasLetivos(registros, turmaId).map((data) => {
-    const doDia = registros.filter((r) => r.turmaId === turmaId && r.data === data);
+    const doDia = porData.get(data) ?? [];
     const presentes = doDia.filter((r) => contaPresenca(r.status)).length;
     return {
       data,
@@ -142,7 +181,13 @@ export function expurgarAntigos(
   retencaoDias: number,
   hojeIso: string,
 ): { registros: Registro[]; removidos: number } {
+  if (!Number.isInteger(retencaoDias) || retencaoDias < 30 || retencaoDias > 3650) {
+    throw new RangeError(`retenção inválida (30–3650 dias): ${retencaoDias}`);
+  }
   const limite = new Date(`${hojeIso}T00:00:00Z`);
+  if (Number.isNaN(limite.getTime()) || limite.toISOString().slice(0, 10) !== hojeIso) {
+    throw new RangeError(`data de referência inválida: ${hojeIso}`);
+  }
   limite.setUTCDate(limite.getUTCDate() - retencaoDias);
   const limiteIso = limite.toISOString().slice(0, 10);
   const mantidos = registros.filter((r) => r.data >= limiteIso);
@@ -150,15 +195,21 @@ export function expurgarAntigos(
 }
 
 function escaparCsv(valor: string): string {
-  return /[";\n]/.test(valor) ? `"${valor.replace(/"/g, '""')}"` : valor;
+  // Neutraliza injeção de fórmula (= + - @ tab CR no início) e quebra de
+  // linha: o Excel nunca executa célula vinda de nome de turma/aluno.
+  const seguro = /^[=+\-@\t\r]/.test(valor) ? `'${valor}` : valor;
+  return /[";\n\r]/.test(seguro) ? `"${seguro.replace(/"/g, '""')}"` : seguro;
 }
 
 /** Relatório de frequência em CSV (separador ; — abre direto no Excel pt-BR). */
 export function relatorioCsv(alunos: Aluno[], registros: Registro[], nomeTurma: string): string {
   const linhas = ['turma;matricula;nome;dias_letivos;presentes;faltas;atrasos;justificados;percentual_presenca;faltas_consecutivas;alerta'];
   const ordenados = [...alunos].sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  const porAluno = agruparPorAluno(registros);
+  const referencia = registros.reduce<string | undefined>(
+    (max, r) => (max === undefined || r.data > max ? r.data : max), undefined);
   for (const aluno of ordenados) {
-    const r = resumirAluno(aluno.id, registros);
+    const r = resumirDeLista(porAluno.get(aluno.id) ?? [], aluno.id, referencia);
     const alerta = r.riscoEvasao ? 'RISCO DE EVASAO' : r.abaixoDoMinimoLegal ? 'ABAIXO DE 75%' : '';
     linhas.push([
       escaparCsv(nomeTurma), escaparCsv(aluno.matricula), escaparCsv(aluno.nome),

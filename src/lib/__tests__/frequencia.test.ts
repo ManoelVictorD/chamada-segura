@@ -14,9 +14,9 @@ const reg = (alunoId: string, data: string, status: StatusChamada): Registro => 
 });
 
 describe('resumirAluno', () => {
-  it('sem registros: 100% e nenhum alerta', () => {
+  it('sem registros: 0% (sem inventar presença) e nenhum alerta', () => {
     const r = resumirAluno('a1', []);
-    expect(r.percentualPresenca).toBe(100);
+    expect(r.percentualPresenca).toBe(0);
     expect(r.riscoEvasao).toBe(false);
     expect(r.abaixoDoMinimoLegal).toBe(false);
   });

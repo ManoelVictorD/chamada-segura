@@ -14,6 +14,8 @@ export interface Aluno {
   matricula: string;
   turmaId: string;
   ativo: boolean;
+  /** Versão do cartão: revogar incrementa e invalida o código impresso. */
+  versaoCartao?: number;
 }
 
 export interface Turma {
@@ -45,7 +47,9 @@ export type TipoEventoAuditoria =
   | 'relatorio-exportado'
   | 'dados-exportados-titular'
   | 'expurgo-executado'
-  | 'importacao-csv';
+  | 'importacao-csv'
+  | 'cartao-revogado'
+  | 'dados-reiniciados';
 
 export interface EventoAuditoria {
   seq: number;
@@ -69,6 +73,12 @@ export interface Estado {
   auditoria: EventoAuditoria[];
   /** Dias de retenção dos registros antes do expurgo sugerido. */
   retencaoDias: number;
+  /**
+   * Âncora da trilha: total + hash da cabeça na última gravação. Detecta
+   * truncamento quando conferida contra cópia guardada FORA do estado
+   * (arquivo separado no desktop / exportação da âncora).
+   */
+  ancoraAuditoria?: { total: number; hashCabeca: string; atualizadoEm: string };
 }
 
 export const STATUS_ROTULO: Record<StatusChamada, string> = {

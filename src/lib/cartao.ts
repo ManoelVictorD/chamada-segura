@@ -7,7 +7,9 @@
 // biométrico de ninguém. Código vazado não revela a matrícula de outro
 // aluno nem serve em outra escola (segredo diferente).
 //
-// Formato: CS-XXXXXX-C  (6 caracteres base32 Crockford + dígito verificador)
+// Formato: CS-XXXXXXXXXX-C  (10 caracteres base32 Crockford = 50 bits
+// + dígito verificador). Cartões antigos de 6 caracteres não são aceitos:
+// reimprimir. Revogação por aluno via versaoCartao na derivação.
 
 import { igualSeguro, sha256Hex } from './sha256';
 
@@ -17,13 +19,17 @@ function derivar(matricula: string, segredo: string, contexto: string): string {
   return sha256Hex(`chamada-segura/v1/${contexto}:${segredo}:${matricula.trim().toUpperCase()}`);
 }
 
-/** Código permanente impresso no cartão do aluno. */
-export function codigoCartao(matricula: string, segredo: string): string {
-  const hash = derivar(matricula, segredo, 'cartao');
+function corpoDoHash(hash: string): string {
   let corpo = '';
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 10; i++) {
     corpo += ALFABETO[parseInt(hash.slice(i * 2, i * 2 + 2), 16) % 32];
   }
+  return corpo;
+}
+
+/** Código impresso no cartão do aluno (versão permite revogar por aluno). */
+export function codigoCartao(matricula: string, segredo: string, versao = 1): string {
+  const corpo = corpoDoHash(derivar(matricula, segredo, `cartao/v${versao}`));
   return `CS-${corpo}-${digitoVerificador(corpo)}`;
 }
 
@@ -41,7 +47,7 @@ export function normalizarCodigo(entrada: string): string {
   return entrada.trim().toUpperCase().replace(/\s+/g, '');
 }
 
-const FORMATO = /^CS-([0-9A-HJKMNP-TV-Z]{6})-([0-9A-HJKMNP-TV-Z])$/;
+const FORMATO = /^CS-([0-9A-HJKMNP-TV-Z]{10})-([0-9A-HJKMNP-TV-Z])$/;
 
 export function formatoValido(codigo: string): boolean {
   const m = FORMATO.exec(normalizarCodigo(codigo));
@@ -53,21 +59,21 @@ export function formatoValido(codigo: string): boolean {
  * Confere se o código pertence à matrícula. Comparação em tempo
  * constante; formato inválido retorna false sem lançar exceção.
  */
-export function codigoConfere(codigo: string, matricula: string, segredo: string): boolean {
+export function codigoConfere(
+  codigo: string, matricula: string, segredo: string, versao = 1,
+): boolean {
   if (!formatoValido(codigo)) return false;
-  return igualSeguro(normalizarCodigo(codigo), codigoCartao(matricula, segredo));
+  return igualSeguro(normalizarCodigo(codigo), codigoCartao(matricula, segredo, versao));
 }
 
 /**
  * Código do dia: alternativa rotativa para a lousa/portaria — muda todo
  * dia, então foto do código de ontem não registra presença hoje.
  */
-export function codigoDoDia(matricula: string, segredo: string, dataIso: string): string {
-  const hash = derivar(matricula, segredo, `dia/${dataIso}`);
-  let corpo = '';
-  for (let i = 0; i < 6; i++) {
-    corpo += ALFABETO[parseInt(hash.slice(i * 2, i * 2 + 2), 16) % 32];
-  }
+export function codigoDoDia(
+  matricula: string, segredo: string, dataIso: string, versao = 1,
+): string {
+  const corpo = corpoDoHash(derivar(matricula, segredo, `dia/${dataIso}/v${versao}`));
   return `CS-${corpo}-${digitoVerificador(corpo)}`;
 }
 

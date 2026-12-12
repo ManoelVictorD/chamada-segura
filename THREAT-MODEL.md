@@ -77,3 +77,26 @@ adulterado e interface — com o resultado de cada um.
 
 - **URL:** https://canarytokens.com/traffic/stuff/4r54bukefagfmmr6ojdl44xx0/submit.aspx — alerta para victorduarterabelo@gmail.com. Tipo URL (nunca credencial): se a URL for acessada, um alerta vai para o e-mail de monitoramento.
 - **Nunca canary do tipo credencial:** tripularia o A1 (Gitleaks) e enfraqueceria a detecção de segredos reais.
+
+## Auditoria 12/12 — passadas 3/4
+
+- Carga sem corrida: nada é salvo antes de carregar; arquivo corrompido
+  ganha cópia `.corrompido-<data>` e nunca é sobrescrito pela demo.
+- Reset exige digitar APAGAR, baixa backup automático e preserva a
+  trilha de auditoria (evento `dados-reiniciados`).
+- Trilha: hash canônico v2 + âncora externa (arquivo separado assinado
+  com HMAC de chave fora do estado no desktop; exportável na interface).
+  Sem a âncora, quem edita o arquivo inteiro pode recomputar a cadeia —
+  limite declarado na interface, não escondido.
+- Cartão de 10 caracteres (50 bits), revogação por aluno (versão na
+  derivação), trava após 5 falhas, presença por cartão só no dia de
+  hoje e conferência por índice O(1). Cartões antigos de 6 caracteres
+  precisam ser reimpressos.
+- Desktop não usa localStorage; web guarda só envelope AES-GCM com
+  chave não-extraível no IndexedDB.
+- Estatísticas agrupadas por aluno, deduplicadas, com recência no
+  risco de evasão; CSV sem injeção de fórmula; schema com integridade
+  referencial e cadeia verificada na carga.
+- Electron: remetente IPC validado, tamanho checado antes de ler,
+  escrita atômica com fsync e temporário único 0600, instância única,
+  navegação externa por URL parseada.

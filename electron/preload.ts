@@ -6,7 +6,8 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
 const api = {
-  carregarEstado: (): Promise<unknown> => ipcRenderer.invoke('estado:carregar'),
+  carregarEstado: (): Promise<{ estado: unknown; corrompido: boolean; ancoraOk: boolean }> =>
+    ipcRenderer.invoke('estado:carregar'),
   salvarEstado: (estado: unknown): Promise<boolean> => ipcRenderer.invoke('estado:salvar', estado),
   infoApp: (): Promise<{ version: string; platform: string }> => ipcRenderer.invoke('app:info'),
 };

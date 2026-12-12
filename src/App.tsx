@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
-import { registrarEvento, verificarTrilha } from './lib/auditoria';
-import { barrasDoCodigo, codigoCartao, codigoConfere, codigoDoDia, formatoValido } from './lib/cartao';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { criarAncora, registrarEvento, verificarTrilha } from './lib/auditoria';
+import { barrasDoCodigo, codigoCartao, codigoDoDia, formatoValido, normalizarCodigo } from './lib/cartao';
+import { cifrarEstado, decifrarEstado } from './lib/cripto';
 import { estadoDemo, estadoVazio } from './lib/demo';
 import { dataBr, dataCurta, hojeIso, instanteBr, percentualBr, TURNO_ROTULO } from './lib/format';
 import {
@@ -14,7 +15,7 @@ import { alunoSchema, estadoSchema, importarAlunosCsv, turmaSchema } from './lib
 declare global {
   interface Window {
     chamadaSegura?: {
-      carregarEstado: () => Promise<unknown>;
+      carregarEstado: () => Promise<{ estado: unknown; corrompido: boolean; ancoraOk: boolean }>;
       salvarEstado: (estado: unknown) => Promise<boolean>;
       infoApp: () => Promise<{ version: string; platform: string }>;
     };
@@ -34,11 +35,12 @@ function baixar(nome: string, conteudo: string, tipo = 'text/plain;charset=utf-8
   URL.revokeObjectURL(url);
 }
 
-function carregarLocal(): Estado {
+async function carregarLocal(): Promise<Estado> {
   try {
     const bruto = localStorage.getItem(CHAVE_LOCAL);
     if (bruto) {
-      const parsed = estadoSchema.safeParse(JSON.parse(bruto));
+      const decifrado = await decifrarEstado(bruto);
+      const parsed = estadoSchema.safeParse(decifrado ?? JSON.parse(bruto));
       if (parsed.success) return parsed.data;
     }
   } catch {
@@ -48,7 +50,13 @@ function carregarLocal(): Estado {
 }
 
 export default function App() {
-  const [estado, setEstado] = useState<Estado>(() => carregarLocal());
+  // Estado começa em "carregando": nada é salvo antes de a carga terminar
+  // (a demonstração nunca sobrescreve o arquivo real).
+  const [estado, setEstado] = useState<Estado | null>(null);
+  const [carregado, setCarregado] = useState(false);
+  const falhasCartao = useRef(0);
+  const travaCartaoAte = useRef(0);
+  const filaSalvamento = useRef<Promise<void>>(Promise.resolve());
   const [tela, setTela] = useState<Tela>('chamada');
   const [turmaId, setTurmaId] = useState<string>('');
   const [data, setData] = useState<string>(hojeIso());
@@ -56,51 +64,101 @@ export default function App() {
   const [aviso, setAviso] = useState<string>('');
   const desktop = typeof window !== 'undefined' && Boolean(window.chamadaSegura);
 
-  const turmaAtual = estado.turmas.find((t) => t.id === turmaId) ?? estado.turmas[0];
+  const turmaAtual = estado?.turmas.find((t) => t.id === turmaId) ?? estado?.turmas[0];
   const alunosTurma = useMemo(
-    () => estado.alunos.filter((a) => a.turmaId === turmaAtual?.id && a.ativo)
+    () => (estado?.alunos ?? []).filter((a) => a.turmaId === turmaAtual?.id && a.ativo)
       .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')),
-    [estado.alunos, turmaAtual],
-  );
-  const doDia = useMemo(
-    () => (turmaAtual ? chamadaDoDia(estado.registros, turmaAtual.id, data) : new Map<string, Registro>()),
-    [estado.registros, turmaAtual, data],
-  );
-  const resumo = useMemo(
-    () => (turmaAtual ? resumirTurma(turmaAtual.id, estado.alunos, estado.registros) : null),
     [estado, turmaAtual],
   );
-  const verificacao = useMemo(() => verificarTrilha(estado.auditoria), [estado.auditoria]);
-  const calor = useMemo(
-    () => (turmaAtual ? presencaPorDia(estado.registros, turmaAtual.id).slice(-20) : []),
-    [estado.registros, turmaAtual],
+  const doDia = useMemo(
+    () => (turmaAtual && estado ? chamadaDoDia(estado.registros, turmaAtual.id, data) : new Map<string, Registro>()),
+    [estado, turmaAtual, data],
   );
+  const resumo = useMemo(
+    () => (turmaAtual && estado ? resumirTurma(turmaAtual.id, estado.alunos, estado.registros) : null),
+    [estado, turmaAtual],
+  );
+  const verificacao = useMemo(
+    () => verificarTrilha(estado?.auditoria ?? [], estado?.ancoraAuditoria
+      ? { total: estado.ancoraAuditoria.total, hashCabeca: estado.ancoraAuditoria.hashCabeca }
+      : undefined),
+    [estado],
+  );
+  const calor = useMemo(
+    () => (turmaAtual && estado ? presencaPorDia(estado.registros, turmaAtual.id).slice(-20) : []),
+    [estado, turmaAtual],
+  );
+  // Índice código -> aluno: conferência O(1), sem varrer a escola inteira.
+  const indiceCartoes = useMemo(() => {
+    const mapa = new Map<string, NonNullable<typeof estado>['alunos'][number]>();
+    if (estado) {
+      for (const aluno of estado.alunos) {
+        if (!aluno.ativo) continue;
+        const versao = aluno.versaoCartao ?? 1;
+        mapa.set(codigoCartao(aluno.matricula, estado.segredoCartao, versao), aluno);
+        mapa.set(codigoDoDia(aluno.matricula, estado.segredoCartao, hojeIso(), versao), aluno);
+      }
+    }
+    return mapa;
+  }, [estado]);
 
   useEffect(() => {
-    if (!window.chamadaSegura) return;
-    window.chamadaSegura.carregarEstado().then((bruto) => {
-      const parsed = estadoSchema.safeParse(bruto);
-      if (parsed.success) setEstado(parsed.data);
-    }).catch(() => undefined);
+    let vivo = true;
+    (async () => {
+      if (window.chamadaSegura) {
+        // Desktop: estado só no arquivo do main (0600) — nunca localStorage.
+        try { localStorage.removeItem(CHAVE_LOCAL); } catch { /* sem storage */ }
+        const resultado = await window.chamadaSegura.carregarEstado();
+        if (!vivo) return;
+        const parsed = estadoSchema.safeParse(resultado.estado);
+        if (parsed.success) {
+          setEstado(parsed.data);
+          if (!resultado.ancoraOk) {
+            setAviso('Atenção: a âncora externa da auditoria não confere com a trilha carregada.');
+          }
+        } else {
+          setEstado(estadoDemo());
+          if (resultado.corrompido) {
+            setAviso('Arquivo de estado corrompido: cópia preservada pelo app; demonstração carregada sem sobrescrever o original.');
+          }
+        }
+      } else {
+        const local = await carregarLocal();
+        if (!vivo) return;
+        setEstado(local);
+      }
+      if (vivo) setCarregado(true);
+    })().catch(() => {
+      if (vivo) { setEstado(estadoDemo()); setCarregado(true); }
+    });
+    return () => { vivo = false; };
   }, []);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(CHAVE_LOCAL, JSON.stringify(estado));
-    } catch {
-      // Armazenamento cheio/indisponível: o app segue em memória.
-    }
-    if (window.chamadaSegura) {
-      window.chamadaSegura.salvarEstado(estado).catch(() => undefined);
-    }
-  }, [estado]);
+    if (!carregado || !estado) return;
+    const retrato = estado;
+    filaSalvamento.current = filaSalvamento.current.then(async () => {
+      if (window.chamadaSegura) {
+        await window.chamadaSegura.salvarEstado(retrato);
+      } else {
+        // Web: só envelope cifrado (AES-GCM + chave no IndexedDB).
+        localStorage.setItem(CHAVE_LOCAL, await cifrarEstado(retrato));
+      }
+    }).catch(() => undefined);
+  }, [estado, carregado]);
 
   function aplicar(novo: Estado, tipo: Parameters<typeof registrarEvento>[1], detalhe: string) {
-    setEstado({ ...novo, auditoria: registrarEvento(novo.auditoria, tipo, ATOR, detalhe) });
+    const auditoria = registrarEvento(novo.auditoria, tipo, ATOR, detalhe);
+    const ancora = criarAncora(auditoria);
+    setEstado({
+      ...novo,
+      auditoria,
+      ancoraAuditoria: { ...ancora, atualizadoEm: new Date().toISOString() },
+    });
   }
 
   function marcar(alunoId: string, status: StatusChamada) {
-    if (!turmaAtual) return;
+    if (!turmaAtual || !estado) return;
     const aluno = estado.alunos.find((a) => a.id === alunoId);
     if (!aluno) return;
     const { registros, correcao } = registrarChamada(estado.registros, {
@@ -116,19 +174,27 @@ export default function App() {
   }
 
   function registrarPorCodigo() {
-    const codigo = codigoDigitado.trim();
-    if (!formatoValido(codigo)) {
-      setAviso('Código inválido: confira o cartão (formato CS-XXXXXX-C).');
+    if (!estado) return;
+    if (Date.now() < travaCartaoAte.current) {
+      setAviso('Muitas tentativas de código: aguarde um minuto e tente de novo.');
       return;
     }
-    const aluno = estado.alunos.find(
-      (a) => a.ativo && (codigoConfere(codigo, a.matricula, estado.segredoCartao)
-        || codigo.toUpperCase() === codigoDoDia(a.matricula, estado.segredoCartao, data)),
-    );
+    if (data !== hojeIso()) {
+      setAviso('Cartão só registra presença no dia de hoje. Para outro dia, use a folha de chamada.');
+      return;
+    }
+    const codigo = normalizarCodigo(codigoDigitado);
+    const aluno = formatoValido(codigo) ? indiceCartoes.get(codigo) : undefined;
     if (!aluno) {
-      setAviso('Código não pertence a nenhum aluno ativo desta escola.');
+      falhasCartao.current += 1;
+      if (falhasCartao.current >= 5) {
+        travaCartaoAte.current = Date.now() + 60000;
+        falhasCartao.current = 0;
+      }
+      setAviso('Código não reconhecido: confira o cartão (formato CS-XXXXXXXXXX-C).');
       return;
     }
+    falhasCartao.current = 0;
     setTurmaId(aluno.turmaId);
     setCodigoDigitado('');
     const { registros, correcao } = registrarChamada(estado.registros, {
@@ -136,11 +202,22 @@ export default function App() {
       registradoEm: new Date().toISOString(), registradoPor: ATOR,
     });
     aplicar({ ...estado, registros }, correcao ? 'chamada-corrigida' : 'chamada-registrada',
-      `Presença por cartão em ${dataBr(data)} (matrícula ${aluno.matricula}).`);
+      `Presença por cartão em ${dataBr(data)} (${turmaAtual?.nome ?? 'turma do aluno'}).`);
     setAviso(`${aluno.nome}: presença registrada pelo cartão.`);
   }
 
   const presentesHoje = [...doDia.values()].filter((r) => r.status === 'presente' || r.status === 'atraso').length;
+
+  if (!estado) {
+    return (
+      <div className="app">
+        <header className="topo"><div className="marca"><div>
+          <h1>Chamada Segura</h1>
+          <p>Carregando os dados desta máquina…</p>
+        </div></div></header>
+      </div>
+    );
+  }
 
   return (
     <div className="app">
@@ -206,9 +283,9 @@ export default function App() {
                 id="codigo-cartao"
                 value={codigoDigitado}
                 onChange={(e) => setCodigoDigitado(e.target.value.toUpperCase())}
-                placeholder="CS-XXXXXX-C"
+                placeholder="CS-XXXXXXXXXX-C"
                 autoComplete="off"
-                maxLength={11}
+                maxLength={15}
               />
               <button type="submit">Registrar presença</button>
             </div>
@@ -222,7 +299,7 @@ export default function App() {
             <tbody>
               {alunosTurma.map((aluno, i) => {
                 const registro = doDia.get(aluno.id);
-                const r = resumirAluno(aluno.id, estado.registros);
+                const r = resumirAluno(aluno.id, estado.registros, hojeIso());
                 return (
                   <tr key={aluno.id} className={r.riscoEvasao ? 'linha-risco' : ''}>
                     <td className="num">{i + 1}</td>
@@ -279,7 +356,7 @@ export default function App() {
           </label>
           <div className="cartoes">
             {alunosTurma.map((aluno) => {
-              const codigo = codigoCartao(aluno.matricula, estado.segredoCartao);
+              const codigo = codigoCartao(aluno.matricula, estado.segredoCartao, aluno.versaoCartao ?? 1);
               let x = 0;
               const barras = barrasDoCodigo(codigo).map((largura, i) => {
                 const atual = x;
@@ -293,6 +370,18 @@ export default function App() {
                   <span>{turmaAtual.nome} · matrícula {aluno.matricula}</span>
                   <svg className="barras" viewBox="0 0 120 28" role="img" aria-label={`Código ${codigo}`}>{barras}</svg>
                   <code>{codigo}</code>
+                  <button
+                    className="acao secundaria"
+                    onClick={() => {
+                      const alunos = estado.alunos.map((a) => a.id === aluno.id
+                        ? { ...a, versaoCartao: (a.versaoCartao ?? 1) + 1 } : a);
+                      aplicar({ ...estado, alunos }, 'cartao-revogado',
+                        `Cartão revogado e reemitido (${turmaAtual.nome}).`);
+                      setAviso(`Cartão de ${aluno.nome} revogado: o código antigo não funciona mais; imprima o novo.`);
+                    }}
+                  >
+                    Revogar e reemitir cartão
+                  </button>
                 </article>
               );
             })}
@@ -343,7 +432,7 @@ export default function App() {
             </thead>
             <tbody>
               {alunosTurma.map((aluno) => {
-                const r = resumirAluno(aluno.id, estado.registros);
+                const r = resumirAluno(aluno.id, estado.registros, hojeIso());
                 return (
                   <tr key={aluno.id} className={r.riscoEvasao ? 'linha-risco' : ''}>
                     <td>{aluno.nome}</td>
@@ -378,9 +467,19 @@ export default function App() {
             <h2>Trilha de auditoria {verificacao.integra ? 'íntegra' : 'ROMPIDA'}</h2>
             <p>
               {verificacao.total} eventos encadeados por SHA-256. {verificacao.motivo}{' '}
-              Alterar, apagar ou reordenar qualquer evento quebra a cadeia — é a evidência LGPD
-              de quem registrou, corrigiu e exportou o quê, sem guardar dado pessoal a mais.
+              Alterar, apagar ou reordenar um evento quebra a cadeia. A âncora (total + hash da
+              cabeça) é conferida contra a cópia guardada fora do estado — no desktop, arquivo
+              separado com HMAC; aqui, exporte a âncora e guarde fora desta máquina para detectar
+              até truncamento com recomputação da cadeia.
             </p>
+            <button
+              className="acao secundaria"
+              onClick={() => baixar('ancora-auditoria.json',
+                JSON.stringify({ ...criarAncora(estado.auditoria), exportadoEm: new Date().toISOString() }, null, 2),
+                'application/json')}
+            >
+              Exportar âncora da auditoria
+            </button>
           </section>
 
           <section className="lgpd">
@@ -432,7 +531,20 @@ export default function App() {
           aplicar={aplicar}
           setAviso={setAviso}
           baixar={baixar}
-          reiniciar={(novo) => { setEstado(novo); setTurmaId(''); }}
+          reiniciar={(novo, rotulo) => {
+            // Backup automático + trilha preservada: reset nunca apaga a
+            // auditoria nem acontece sem cópia do estado anterior.
+            baixar(`backup-antes-do-reset-${hojeIso()}.json`,
+              JSON.stringify(estado, null, 2), 'application/json');
+            const auditoria = registrarEvento(estado.auditoria, 'dados-reiniciados', ATOR,
+              `Dados reiniciados (${rotulo}); backup exportado e trilha preservada.`);
+            const ancora = criarAncora(auditoria);
+            setEstado({
+              ...novo, auditoria,
+              ancoraAuditoria: { ...ancora, atualizadoEm: new Date().toISOString() },
+            });
+            setTurmaId('');
+          }}
         />
       )}
 
@@ -452,7 +564,7 @@ function Cadastro(props: {
   aplicar: (novo: Estado, tipo: Parameters<typeof registrarEvento>[1], detalhe: string) => void;
   setAviso: (s: string) => void;
   baixar: (nome: string, conteudo: string, tipo?: string) => void;
-  reiniciar: (novo: Estado) => void;
+  reiniciar: (novo: Estado, rotulo: string) => void;
 }) {
   const { estado, aplicar, setAviso } = props;
   const [nomeTurma, setNomeTurma] = useState('');
@@ -461,6 +573,7 @@ function Cadastro(props: {
   const [matricula, setMatricula] = useState('');
   const [turmaAluno, setTurmaAluno] = useState('');
   const [csv, setCsv] = useState('nome;matricula\n');
+  const [confirmacaoReset, setConfirmacaoReset] = useState('');
   const turmaDestino = turmaAluno || estado.turmas[0]?.id || '';
 
   return (
@@ -503,7 +616,7 @@ function Cadastro(props: {
           }
           const aluno = { id: `aluno-${Date.now()}`, ...parsed.data, ativo: true };
           aplicar({ ...estado, alunos: [...estado.alunos, aluno] }, 'aluno-criado',
-            `Aluno matriculado (${aluno.matricula}).`);
+            `Aluno matriculado na turma ${turmaDestino}.`);
           setNomeAluno(''); setMatricula('');
           setAviso(`${aluno.nome} matriculado. O cartão já pode ser impresso.`);
         }}>
@@ -565,15 +678,20 @@ function Cadastro(props: {
             const aluno = estado.alunos.find((a) => a.id === id);
             if (!aluno) return;
             props.baixar(`titular-${aluno.matricula}.json`, exportarTitular(aluno, estado.registros), 'application/json');
-            aplicar(estado, 'dados-exportados-titular', `Dados do titular exportados (matrícula ${aluno.matricula}).`);
+            aplicar(estado, 'dados-exportados-titular', 'Dados do titular exportados (LGPD art. 18).');
             setAviso('Exportação do titular baixada e registrada na auditoria.');
           }}>
             Exportar dados do titular
           </button>
-          <button className="acao secundaria" onClick={() => { props.reiniciar(estadoDemo()); setAviso('Demonstração restaurada (dados fictícios).'); }}>
+          <label>Para reiniciar, digite APAGAR (backup automático é baixado e a auditoria é preservada)
+            <input value={confirmacaoReset} onChange={(e) => setConfirmacaoReset(e.target.value)} autoComplete="off" />
+          </label>
+          <button className="acao secundaria" disabled={confirmacaoReset !== 'APAGAR'}
+            onClick={() => { props.reiniciar(estadoDemo(), 'demonstração restaurada'); setConfirmacaoReset(''); setAviso('Backup baixado. Demonstração restaurada (dados fictícios); auditoria preservada.'); }}>
             Restaurar demonstração
           </button>
-          <button className="acao secundaria" onClick={() => { props.reiniciar(estadoVazio()); setAviso('Começando do zero: crie a primeira turma.'); }}>
+          <button className="acao secundaria" disabled={confirmacaoReset !== 'APAGAR'}
+            onClick={() => { props.reiniciar(estadoVazio(), 'começando do zero'); setConfirmacaoReset(''); setAviso('Backup baixado. Começando do zero: crie a primeira turma. Auditoria preservada.'); }}>
             Começar do zero
           </button>
         </div>
