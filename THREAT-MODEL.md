@@ -72,3 +72,8 @@ modelo de ML. Nenhuma exceção de item aplicável.
 Resumo em [docs/TESTE-ADVERSARIO.md](docs/TESTE-ADVERSARIO.md): vetores
 tentados contra código do cartão, trilha de auditoria, importação CSV, estado
 adulterado e interface — com o resultado de cada um.
+
+## Canary token (A49) — plantado 12/12/2026
+
+- **URL:** https://canarytokens.com/traffic/stuff/4r54bukefagfmmr6ojdl44xx0/submit.aspx — alerta para victorduarterabelo@gmail.com. Tipo URL (nunca credencial): se a URL for acessada, um alerta vai para o e-mail de monitoramento.
+- **Nunca canary do tipo credencial:** tripularia o A1 (Gitleaks) e enfraqueceria a detecção de segredos reais.

@@ -11,7 +11,7 @@
 # propõe PR quando sai versão nova. O lockfile `.github/workflows/actions.lock`
 # trava também as Actions transitivas (verificado pelo job `lockfile`).
 #
-# Runtime: Node 24.22.3 — o mínimo com o patch de segurança vigente
+# Runtime: Node 24.24.0 — o mínimo com o patch de segurança vigente
 # (baseline A32, release de segurança de 01/dez/2026).
 name: CI
 
@@ -36,10 +36,10 @@ jobs:
           fetch-depth: 0 # histórico completo para o Gitleaks
           persist-credentials: false
 
-      - name: Setup Node.js 24.22.3
+      - name: Setup Node.js 24.24.0
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
           cache: npm
 
       - name: Instalar dependências
@@ -65,10 +65,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup Node.js 24.22.3
+      - name: Setup Node.js 24.24.0
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
           cache: npm
 
       - name: Instalar dependências
@@ -115,10 +115,10 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - name: Setup Node.js 24.22.3
+      - name: Setup Node.js 24.24.0
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
           cache: npm
       - name: Instalar dependências
         run: npm ci
@@ -236,10 +236,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup Node.js 24.22.3
+      - name: Setup Node.js 24.24.0
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
           cache: npm
 
       - name: Instalar dependências
@@ -299,10 +299,10 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Setup Node.js 24.22.3
+      - name: Setup Node.js 24.24.0
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: 24.22.3
+          node-version: 24.24.0
           cache: npm
 
       - name: Instalar dependências

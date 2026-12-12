@@ -107,6 +107,8 @@ totalmente silencioso verificado em Chromium headless a cada CI.
 
 Para reportar uma vulnerabilidade, veja [SECURITY.md](SECURITY.md).
 
+- **Canary token (A49):** tripwire de detecção — https://canarytokens.com/traffic/stuff/4r54bukefagfmmr6ojdl44xx0/submit.aspx — PLANTADA 12/12/2026; se alguém acessar essa URL, um alerta vai para o e-mail de monitoramento. Nunca acesse a URL plantada.
+
 ## O que este projeto NÃO faz
 
 - Não coleta biometria de ninguém (é o ponto do projeto).
