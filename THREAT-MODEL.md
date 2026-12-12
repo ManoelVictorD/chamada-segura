@@ -67,8 +67,6 @@ Itens não aplicáveis por natureza (sem servidor/banco/nuvem): autenticação d
 usuário, RLS, headers de servidor próprio (compensados acima), container,
 modelo de ML. Nenhuma exceção de item aplicável.
 
-<!-- CANARY-A49 -->
-
 ## 5. Teste adversário
 
 Resumo em [docs/TESTE-ADVERSARIO.md](docs/TESTE-ADVERSARIO.md): vetores

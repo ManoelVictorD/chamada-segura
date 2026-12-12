@@ -105,8 +105,6 @@ protection, private vulnerability reporting, `security.txt`, CSP restritiva
 (`connect-src 'none'` — o app não fala com a rede) e console do navegador
 totalmente silencioso verificado em Chromium headless a cada CI.
 
-<!-- CANARY-A49 -->
-
 Para reportar uma vulnerabilidade, veja [SECURITY.md](SECURITY.md).
 
 ## O que este projeto NÃO faz
