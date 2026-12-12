@@ -96,7 +96,7 @@ jobs:
         run: |
           rm -rf /tmp/cs-smoke && mkdir -p /tmp/cs-smoke
           cp "release/Chamada Segura-1.0.0.AppImage" /tmp/cs-smoke/cs.AppImage
-          cd /tmp/cs-smoke && ./bg.AppImage --appimage-extract > /dev/null
+          cd /tmp/cs-smoke && ./cs.AppImage --appimage-extract > /dev/null
           timeout 30 xvfb-run -a ./squashfs-root/AppRun --no-sandbox > /tmp/appimage-smoke.log 2>&1 || test $? -eq 124
           if grep -q "A JavaScript error occurred" /tmp/appimage-smoke.log; then echo "ERRO no processo main do app empacotado:"; cat /tmp/appimage-smoke.log; exit 1; fi
           echo "AppImage abriu sem erro no processo main."
