@@ -81,14 +81,14 @@ function chaveAncora(): Buffer {
         : bruto.length === 32;
       if (!legivel) {
         const tmp = `${caminho}.${randomBytes(6).toString('hex')}.tmp`;
-        writeFileSync(tmp, conteudo, { mode: 0o600, flag: 'wx' });
+        const fdTmp = openSync(tmp, 'wx', 0o600);
+        try { writeFileSync(fdTmp, conteudo); } finally { closeSync(fdTmp); }
         renameSync(tmp, caminho);
       } else {
         return chaveAncoraExistente(bruto);
       }
     } finally { closeSync(fd); }
   }
-  chmodSync(caminho, 0o600);
   return chave;
 }
 
@@ -121,7 +121,6 @@ function gravarAtomico(caminho: string, conteudo: string): void {
     closeSync(fd);
   }
   renameSync(temporario, caminho);
-  chmodSync(caminho, 0o600);
   const dirFd = openSync(dirDados(), 'r');
   try { fsyncSync(dirFd); } finally { closeSync(dirFd); }
 }
