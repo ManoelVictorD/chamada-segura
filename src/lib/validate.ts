@@ -21,6 +21,7 @@ export const matriculaSchema = z
 
 export const turmaSchema = z.object({
   nome: z.string().trim().min(2).max(60)
+    // eslint-disable-next-line no-control-regex -- barrar controles é o objetivo (CSV injection)
     .regex(/^[^=+\-@\t\r\n][^\r\n\u0000-\u001f]*$/, 'Nome de turma inválido.'),
   turno: z.enum(['manha', 'tarde', 'noite', 'integral']),
   anoLetivo: z.number().int().min(2020).max(2100),

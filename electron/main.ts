@@ -11,8 +11,8 @@
 import { app, BrowserWindow, ipcMain, safeStorage, session, shell } from 'electron';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import {
-  chmodSync, closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync,
-  openSync, readFileSync, renameSync, statSync, writeFileSync,
+  chmodSync, closeSync, copyFileSync, existsSync, fsyncSync, fstatSync, mkdirSync,
+  openSync, readFileSync, renameSync, writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { criarAncora, verificarTrilha } from '../src/lib/auditoria';
@@ -29,6 +29,14 @@ function dirDados(): string {
 const caminhoEstado = () => join(dirDados(), 'chamada-segura-estado.json');
 const caminhoAncora = () => join(dirDados(), 'chamada-segura-ancora.json');
 const caminhoChave = () => join(dirDados(), 'chamada-segura-chave.bin');
+
+/** Decodifica a chave já gravada (safeStorage ou 32 bytes crus). */
+function chaveAncoraExistente(bruto: Buffer): Buffer {
+  if (safeStorage.isEncryptionAvailable()) {
+    return Buffer.from(safeStorage.decryptString(bruto), 'hex');
+  }
+  return bruto;
+}
 
 /** Chave HMAC fora do estado: safeStorage (keychain) ou arquivo 0600. */
 function chaveAncora(): Buffer {
@@ -50,7 +58,29 @@ function chaveAncora(): Buffer {
   const conteudo = safeStorage.isEncryptionAvailable()
     ? safeStorage.encryptString(chave.toString('hex'))
     : chave;
-  writeFileSync(caminho, conteudo, { mode: 0o600 });
+  try {
+    // 'wx': cria só se não existir — sem janela entre checar e gravar.
+    writeFileSync(caminho, conteudo, { mode: 0o600, flag: 'wx' });
+  } catch {
+    // Outro processo criou a chave primeiro (ou a antiga é ilegível):
+    // mantém o arquivo existente e usa a chave recém-gerada só se o
+    // arquivo não puder ser lido como chave válida na próxima abertura;
+    // aqui, regrava de forma atômica apenas sobre arquivo ilegível.
+    const fd = openSync(caminho, 'r+');
+    try {
+      const bruto = readFileSync(fd);
+      const legivel = safeStorage.isEncryptionAvailable()
+        ? (() => { try { safeStorage.decryptString(bruto); return true; } catch { return false; } })()
+        : bruto.length === 32;
+      if (!legivel) {
+        const tmp = `${caminho}.${randomBytes(6).toString('hex')}.tmp`;
+        writeFileSync(tmp, conteudo, { mode: 0o600, flag: 'wx' });
+        renameSync(tmp, caminho);
+      } else {
+        return chaveAncoraExistente(bruto);
+      }
+    } finally { closeSync(fd); }
+  }
   chmodSync(caminho, 0o600);
   return chave;
 }
@@ -162,8 +192,15 @@ if (!app.requestSingleInstanceLock()) {
       const caminho = caminhoEstado();
       if (!existsSync(caminho)) return { estado: null, corrompido: false, ancoraOk: true };
       try {
-        if (statSync(caminho).size > LIMITE_ESTADO_BYTES) throw new Error('estado grande demais');
-        const parsed = estadoSchema.safeParse(JSON.parse(readFileSync(caminho, 'utf-8')));
+        // Abre uma vez e confere/lê pelo mesmo fd: sem janela TOCTOU
+        // entre stat e leitura (CodeQL js/file-system-race).
+        const fd = openSync(caminho, 'r');
+        let conteudo: string;
+        try {
+          if (fstatSync(fd).size > LIMITE_ESTADO_BYTES) throw new Error('estado grande demais');
+          conteudo = readFileSync(fd, 'utf-8');
+        } finally { closeSync(fd); }
+        const parsed = estadoSchema.safeParse(JSON.parse(conteudo));
         if (!parsed.success) throw new Error('estado inválido');
         const ancora = lerAncora();
         const ancoraOk = ancora === null
