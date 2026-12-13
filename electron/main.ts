@@ -11,7 +11,7 @@
 import { app, BrowserWindow, ipcMain, safeStorage, session, shell } from 'electron';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import {
-  chmodSync, closeSync, copyFileSync, existsSync, fsyncSync, fstatSync, mkdirSync,
+  chmodSync, closeSync, copyFileSync, fsyncSync, fstatSync, mkdirSync,
   openSync, readFileSync, renameSync, writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -41,8 +41,15 @@ function chaveAncoraExistente(bruto: Buffer): Buffer {
 /** Chave HMAC fora do estado: safeStorage (keychain) ou arquivo 0600. */
 function chaveAncora(): Buffer {
   const caminho = caminhoChave();
-  if (existsSync(caminho)) {
-    const bruto = readFileSync(caminho);
+  // Abre uma vez e lê pelo mesmo fd: sem janela TOCTOU entre checar
+  // existência e ler (CodeQL js/file-system-race).
+  let brutoExistente: Buffer | null = null;
+  try {
+    const fd = openSync(caminho, 'r');
+    try { brutoExistente = readFileSync(fd); } finally { closeSync(fd); }
+  } catch { /* ainda não existe: gera abaixo */ }
+  if (brutoExistente !== null) {
+    const bruto = brutoExistente;
     if (safeStorage.isEncryptionAvailable()) {
       try {
         return Buffer.from(safeStorage.decryptString(bruto), 'hex');
@@ -190,7 +197,6 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('estado:carregar', (evento) => {
       if (!remetenteValido(evento)) return { estado: null, corrompido: false, ancoraOk: false };
       const caminho = caminhoEstado();
-      if (!existsSync(caminho)) return { estado: null, corrompido: false, ancoraOk: true };
       try {
         // Abre uma vez e confere/lê pelo mesmo fd: sem janela TOCTOU
         // entre stat e leitura (CodeQL js/file-system-race).
@@ -206,7 +212,11 @@ if (!app.requestSingleInstanceLock()) {
         const ancoraOk = ancora === null
           || verificarTrilha(parsed.data.auditoria, ancora).integra;
         return { estado: parsed.data, corrompido: false, ancoraOk };
-      } catch {
+      } catch (erro) {
+        // Arquivo ainda inexistente = primeiro uso, não corrupção.
+        if ((erro as NodeJS.ErrnoException).code === 'ENOENT') {
+          return { estado: null, corrompido: false, ancoraOk: true };
+        }
         // Corrompido: preserva cópia datada e avisa — nunca sobrescreve
         // o original recuperável com a demonstração.
         try {
