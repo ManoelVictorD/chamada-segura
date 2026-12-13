@@ -41,55 +41,33 @@ function chaveAncoraExistente(bruto: Buffer): Buffer {
 /** Chave HMAC fora do estado: safeStorage (keychain) ou arquivo 0600. */
 function chaveAncora(): Buffer {
   const caminho = caminhoChave();
-  // Abre uma vez e lê pelo mesmo fd: sem janela TOCTOU entre checar
-  // existência e ler (CodeQL js/file-system-race).
-  let brutoExistente: Buffer | null = null;
-  try {
-    const fd = openSync(caminho, 'r');
-    try { brutoExistente = readFileSync(fd); } finally { closeSync(fd); }
-  } catch { /* ainda não existe: gera abaixo */ }
-  if (brutoExistente !== null) {
-    const bruto = brutoExistente;
-    if (safeStorage.isEncryptionAvailable()) {
-      try {
-        return Buffer.from(safeStorage.decryptString(bruto), 'hex');
-      } catch {
-        // Chave ilegível: gera outra (âncora antiga deixa de conferir e
-        // o app avisa — nunca aceita em silêncio).
-      }
-    } else if (bruto.length === 32) {
-      return bruto;
-    }
-  }
   const chave = randomBytes(32);
   const conteudo = safeStorage.isEncryptionAvailable()
     ? safeStorage.encryptString(chave.toString('hex'))
     : chave;
   try {
-    // 'wx': cria só se não existir — sem janela entre checar e gravar.
-    writeFileSync(caminho, conteudo, { mode: 0o600, flag: 'wx' });
+    // Cria-primeiro com 'wx' pelo fd: sem checar existência antes de
+    // gravar (sem janela TOCTOU — CodeQL js/file-system-race).
+    const fd = openSync(caminho, 'wx', 0o600);
+    try { writeFileSync(fd, conteudo); } finally { closeSync(fd); }
+    return chave;
   } catch {
-    // Outro processo criou a chave primeiro (ou a antiga é ilegível):
-    // mantém o arquivo existente e usa a chave recém-gerada só se o
-    // arquivo não puder ser lido como chave válida na próxima abertura;
-    // aqui, regrava de forma atômica apenas sobre arquivo ilegível.
-    const fd = openSync(caminho, 'r+');
-    try {
-      const bruto = readFileSync(fd);
-      const legivel = safeStorage.isEncryptionAvailable()
-        ? (() => { try { safeStorage.decryptString(bruto); return true; } catch { return false; } })()
-        : bruto.length === 32;
-      if (!legivel) {
-        const tmp = `${caminho}.${randomBytes(6).toString('hex')}.tmp`;
-        const fdTmp = openSync(tmp, 'wx', 0o600);
-        try { writeFileSync(fdTmp, conteudo); } finally { closeSync(fdTmp); }
-        renameSync(tmp, caminho);
-      } else {
-        return chaveAncoraExistente(bruto);
-      }
-    } finally { closeSync(fd); }
+    // Já existe (outro processo criou, ou chave antiga): lê pelo fd.
+    const fd = openSync(caminho, 'r');
+    let bruto: Buffer;
+    try { bruto = readFileSync(fd); } finally { closeSync(fd); }
+    const legivel = safeStorage.isEncryptionAvailable()
+      ? (() => { try { safeStorage.decryptString(bruto); return true; } catch { return false; } })()
+      : bruto.length === 32;
+    if (legivel) return chaveAncoraExistente(bruto);
+    // Ilegível: regrava de forma atômica (tmp 'wx' 0600 + rename); a
+    // âncora antiga deixa de conferir e o app avisa — nunca em silêncio.
+    const tmp = `${caminho}.${randomBytes(6).toString('hex')}.tmp`;
+    const fdTmp = openSync(tmp, 'wx', 0o600);
+    try { writeFileSync(fdTmp, conteudo); } finally { closeSync(fdTmp); }
+    renameSync(tmp, caminho);
+    return chave;
   }
-  return chave;
 }
 
 interface AncoraAssinada { total: number; hashCabeca: string; hmac: string }
