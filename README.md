@@ -131,3 +131,6 @@ Para reportar uma vulnerabilidade, veja [SECURITY.md](SECURITY.md).
 MIT — veja [LICENSE](LICENSE). Feito por Manoel Victor Duarte.
 IA Aplicada, Dados, Cloud, LGPD e Cybersecurity, sem complicar: aqui, a
 tecnologia certa é a que coleta o mínimo.
+
+
+Matriz de camadas de testes (baseline A65): [docs/MATRIZ-TESTES.md](docs/MATRIZ-TESTES.md).
