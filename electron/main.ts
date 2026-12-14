@@ -11,8 +11,9 @@
 import { app, BrowserWindow, ipcMain, safeStorage, session, shell } from 'electron';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import {
-  chmodSync, closeSync, copyFileSync, fsyncSync, fstatSync, mkdirSync,
-  openSync, readFileSync, renameSync, writeFileSync,
+  chmodSync, closeSync, constants, copyFileSync, fchmodSync, fsyncSync,
+  fstatSync, ftruncateSync, mkdirSync, openSync, readFileSync, readSync,
+  renameSync, writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
 import { criarAncora, verificarTrilha } from '../src/lib/auditoria';
@@ -45,28 +46,34 @@ function chaveAncora(): Buffer {
   const conteudo = safeStorage.isEncryptionAvailable()
     ? safeStorage.encryptString(chave.toString('hex'))
     : chave;
+  // Um único fd para criar/ler/regravar (verificação final r2 13/12):
+  // nunca checar existência e reabrir pelo caminho (CodeQL
+  // js/file-system-race #10). O_NOFOLLOW (POSIX) recusa symlink
+  // plantado no lugar do arquivo; a instância única do app
+  // (requestSingleInstanceLock) serializa o acesso entre processos
+  // do próprio app. Tudo o que segue opera no fd já aberto.
+  const flags = constants.O_RDWR | constants.O_CREAT | constants.O_APPEND
+    | (constants.O_NOFOLLOW ?? 0);
+  const fd = openSync(caminho, flags, 0o600);
   try {
-    // Cria-primeiro com 'wx' pelo fd: sem checar existência antes de
-    // gravar (sem janela TOCTOU — CodeQL js/file-system-race).
-    const fd = openSync(caminho, 'wx', 0o600);
-    try { writeFileSync(fd, conteudo); } finally { closeSync(fd); }
+    fchmodSync(fd, 0o600);
+    const tamanho = fstatSync(fd).size;
+    if (tamanho > 0) {
+      const bruto = Buffer.alloc(tamanho);
+      readSync(fd, bruto, 0, tamanho, 0);
+      const legivel = safeStorage.isEncryptionAvailable()
+        ? (() => { try { safeStorage.decryptString(bruto); return true; } catch { return false; } })()
+        : bruto.length === 32;
+      if (legivel) return chaveAncoraExistente(bruto);
+      // Ilegível: regrava no mesmo fd (trunca + escreve + fsync); a
+      // âncora antiga deixa de conferir e o app avisa — nunca em silêncio.
+      ftruncateSync(fd, 0);
+    }
+    writeFileSync(fd, conteudo);
+    fsyncSync(fd);
     return chave;
-  } catch {
-    // Já existe (outro processo criou, ou chave antiga): lê pelo fd.
-    const fd = openSync(caminho, 'r');
-    let bruto: Buffer;
-    try { bruto = readFileSync(fd); } finally { closeSync(fd); }
-    const legivel = safeStorage.isEncryptionAvailable()
-      ? (() => { try { safeStorage.decryptString(bruto); return true; } catch { return false; } })()
-      : bruto.length === 32;
-    if (legivel) return chaveAncoraExistente(bruto);
-    // Ilegível: regrava de forma atômica (tmp 'wx' 0600 + rename); a
-    // âncora antiga deixa de conferir e o app avisa — nunca em silêncio.
-    const tmp = `${caminho}.${randomBytes(6).toString('hex')}.tmp`;
-    const fdTmp = openSync(tmp, 'wx', 0o600);
-    try { writeFileSync(fdTmp, conteudo); } finally { closeSync(fdTmp); }
-    renameSync(tmp, caminho);
-    return chave;
+  } finally {
+    closeSync(fd);
   }
 }
 
