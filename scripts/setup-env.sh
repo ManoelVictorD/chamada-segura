@@ -2,14 +2,14 @@
 # setup-env.sh — prepara o runtime do projeto (baseline A32 / A22).
 #
 # O Node do sistema pode estar abaixo da versão com o patch de segurança
-# vigente (Node >= 24.22.3, release de 01/dez/2026). Este script baixa o
-# binário oficial do Node 24.22.3 para ~/workspace/toolchain (que persiste
+# vigente (Node >= 24.24.0, release de 01/dez/2026). Este script baixa o
+# binário oficial do Node 24.24.0 para ~/workspace/toolchain (que persiste
 # entre trocas de VM) e o coloca no PATH. Uso:
 #   source scripts/setup-env.sh
-#   node --version   # v24.22.3
+#   node --version   # v24.24.0
 set -euo pipefail
 
-NODE_VERSION="24.22.3"
+NODE_VERSION="24.24.0"
 TOOLCHAIN_DIR="${HOME}/workspace/toolchain"
 NODE_DIR="${TOOLCHAIN_DIR}/node-v${NODE_VERSION}-linux-x64"
 
@@ -21,6 +21,11 @@ else
   cd "${TOOLCHAIN_DIR}"
   curl -sL -o "node-v${NODE_VERSION}-linux-x64.tar.xz" \
     "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-x64.tar.xz"
+  # Integridade (A32/A36): SHA256 oficial antes de extrair; divergência
+  # falha fechado e nada é instalado.
+  curl -sL -o SHASUMS256.txt "https://nodejs.org/dist/v${NODE_VERSION}/SHASUMS256.txt"
+  grep " node-v${NODE_VERSION}-linux-x64.tar.xz$" SHASUMS256.txt | sha256sum -c -
+  rm -f SHASUMS256.txt
   tar --no-same-owner -xf "node-v${NODE_VERSION}-linux-x64.tar.xz"
   rm -f "node-v${NODE_VERSION}-linux-x64.tar.xz"
 fi

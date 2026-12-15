@@ -10,6 +10,7 @@
 
 import { app, BrowserWindow, ipcMain, safeStorage, session, shell } from 'electron';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 import {
   chmodSync, closeSync, constants, copyFileSync, fchmodSync, fsyncSync,
   fstatSync, ftruncateSync, mkdirSync, openSync, readFileSync, readSync,
@@ -134,9 +135,11 @@ function criarJanela(): void {
   });
   const janela = janelaPrincipal;
 
-  // Navegação só para o próprio arquivo (reload permitido); resto fora.
+  // Navegação só para o próprio index.html (reload permitido); qualquer
+  // outro file:// ou esquema é recusado (auditoria quíntupla 15/12).
+  const urlPropria = pathToFileURL(join(__dirname, '..', '..', 'dist', 'index.html')).href;
   janela.webContents.on('will-navigate', (evento, url) => {
-    if (!url.startsWith('file://')) evento.preventDefault();
+    if (url !== urlPropria) evento.preventDefault();
   });
   janela.webContents.setWindowOpenHandler(({ url }) => {
     try {

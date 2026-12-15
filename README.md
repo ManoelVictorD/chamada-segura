@@ -71,7 +71,7 @@ npm run typecheck  # TypeScript strict
 npm run build      # Electron (tsc) + Vite
 ```
 
-Requer Node ≥ 24.22.3 (patch de segurança vigente). `scripts/setup-env.sh`
+Requer Node ≥ 24.24.0 (patch de segurança vigente). `scripts/setup-env.sh`
 prepara o runtime quando o Node do sistema está abaixo.
 
 ## Arquitetura
