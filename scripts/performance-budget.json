@@ -1,0 +1,9 @@
+{
+  "dir": "dist",
+  "base": "/",
+  "toolsDir": ".",
+  "entry": "index.html",
+  "budgetBytes": 381736,
+  "budgetMs": 6218,
+  "nota": "medido na elevação onda 11 (16/12/2026): 331054 bytes, load 3109ms; budget = medido + margem registrada (bytes +15%+1KiB, load x2 ou +3s); estouro reprova o CI"
+}

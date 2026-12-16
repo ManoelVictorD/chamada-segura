@@ -48,3 +48,33 @@ nomeado com dono e prazo. Camada com GAP não é conformidade declarada.
 | Firmware/HIL | N/A | sem firmware/hardware |
 
 GAPs abertos nesta data (dono Pôti, prazo 2026-12-21): Acessibilidade, Visual/regressão, Performance, Carga, Estresse, Soak, Spike, Pentest, Mutação, Snapshot, Compatibilidade, Dispositivo, Responsivo, Offline/PWA, Migração/dados, Backup/restore, Caos/resiliência, i18n.
+
+## Elevação onda 11 — piso v2.28, só não-visuais (16/12/2026, pausa de design 10:26)
+
+Ferramenta real, nunca menção (A81/F70); threshold/budget = ratchet medido
+(nunca abaixo do já alcançado); meta de subida: coverage linhas/funções ≥ 90,
+branches ≥ 85; mutação ampliar a lista de mutantes dirigidos; budget apertar
+a margem a cada passada. Axe/visual-regression/monolito de interface
+**aguardam a pausa de design** (nenhuma mudança visual nesta onda).
+
+- **Coverage com threshold bloqueante (A82)**: linhas 98.82 / funções 96.62 / branches 91.37 / statements 97.48 → threshold 98/96/91/97. Comando no CI de
+  push: `npm run test:coverage` (Vitest v8) ou `coverage run -m pytest` +
+  `coverage report` (Python, `fail_under` no `pyproject.toml`).
+- **Mutação dirigida com break 100% (A83)**: 3 mutantes nomeados nos módulos
+  críticos mortos pela suíte alvo; workflow agendado semanal + manual
+  `.github/workflows/mutacao.yml` (actions por SHA + `actions.lock`),
+  comando `npm run test:mutation` / `python3 scripts/mutation_check.py`.
+  Score dirigido medido na elevação: 3/3 mortos (100%, break 100).
+- **Performance budget (A86)**: 331054 bytes / load 3109ms medidos → budget 381736 bytes / 6218ms. Ferramenta
+  `scripts/performance-budget.mjs` (Chrome headless sobre a UI servida
+  localmente) + `scripts/performance-budget.json`; job
+  `performance-budget` no CI reprova estouro de bytes ou de load.
+- **Frescor de dados (A87)**: demo 100% fictícia declarada, sem dataset real embarcado, premissa travada no guarda.
+- **innerHTML seguro + monolito em src (A88/A89)**: guarda executável na
+  suíte (`elevacao-guard`) reprova `innerHTML`/`outerHTML`/`document.write`/
+  `dangerouslySetInnerHTML` e arquivo de código em `src` acima de 800 linhas.
+  Nenhuma ocorrência dinâmica existia; a guarda trava a regressão.
+- **Snapshot local (A90)**: elevação feita a partir do tarball/API do HEAD
+  remoto da hora (parent do push = HEAD confirmado); snapshot velho nunca
+  editado.
+
