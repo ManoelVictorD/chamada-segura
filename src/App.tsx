@@ -60,6 +60,9 @@ export default function App() {
   const [tela, setTela] = useState<Tela>('chamada');
   const [turmaId, setTurmaId] = useState<string>('');
   const [data, setData] = useState<string>(hojeIso());
+  // Exibição pt-BR dd/mm/aaaa; estado segue ISO. O input nativo de data
+  // renderiza mm/dd/yyyy conforme o locale (auditoria 16/12/2026).
+  const [dataBrInput, setDataBrInput] = useState<string>(() => dataBr(hojeIso()));
   const [codigoDigitado, setCodigoDigitado] = useState('');
   const [aviso, setAviso] = useState<string>('');
   const desktop = typeof window !== 'undefined' && Boolean(window.chamadaSegura);
@@ -267,8 +270,34 @@ export default function App() {
               </select>
             </label>
             <label>
-              Dia letivo
-              <input type="date" value={data} onChange={(e) => setData(e.target.value)} />
+              Dia letivo (dd/mm/aaaa)
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="dd/mm/aaaa"
+                maxLength={10}
+                value={dataBrInput}
+                onChange={(e) => {
+                  const digitos = e.target.value.replace(/\D/g, '').slice(0, 8);
+                  const texto = [digitos.slice(0, 2), digitos.slice(2, 4), digitos.slice(4)]
+                    .filter(Boolean)
+                    .join('/');
+                  setDataBrInput(texto);
+                  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(texto);
+                  if (m) {
+                    const d = new Date(Date.UTC(Number(m[3]), Number(m[2]) - 1, Number(m[1])));
+                    if (
+                      d.getUTCFullYear() === Number(m[3]) &&
+                      d.getUTCMonth() === Number(m[2]) - 1 &&
+                      d.getUTCDate() === Number(m[1])
+                    ) {
+                      setData(`${m[3]}-${m[2]}-${m[1]}`);
+                    }
+                  }
+                }}
+                onBlur={() => setDataBrInput(dataBr(data))}
+              />
             </label>
             <p className="folha-resumo">
               {presentesHoje} de {alunosTurma.length} presentes em {dataBr(data)} ·{' '}
@@ -292,7 +321,7 @@ export default function App() {
             <small>Sem biometria, sem câmera, sem nuvem: o código é conferido nesta máquina.</small>
           </form>
 
-          <table className="chamada">
+          <div className="tabela-rolavel"><table className="chamada">
             <thead>
               <tr><th>Nº</th><th>Aluno</th><th>Matrícula</th><th>Frequência</th><th>Chamada de {dataCurta(data)}</th></tr>
             </thead>
@@ -332,7 +361,7 @@ export default function App() {
                 );
               })}
             </tbody>
-          </table>
+          </table></div>
           <p className="nota">
             P = presente · F = falta · A = atraso (conta presença) · J = justificado.
             Corrigir é só tocar de novo: a correção entra na trilha de auditoria.
@@ -426,7 +455,7 @@ export default function App() {
             </div>
           </section>
 
-          <table className="chamada">
+          <div className="tabela-rolavel"><table className="chamada">
             <thead>
               <tr><th>Aluno</th><th>Dias</th><th>Presenças</th><th>Faltas</th><th>Atrasos</th><th>Justif.</th><th>Frequência</th><th>Situação</th></tr>
             </thead>
@@ -453,7 +482,7 @@ export default function App() {
                 );
               })}
             </tbody>
-          </table>
+          </table></div>
           <p className="nota">
             Frequência mínima legal: 75% da carga horária (LDB, art. 24, VI). Três faltas seguidas
             acendem o alerta de risco de evasão para a escola agir cedo — busca ativa, não punição.
@@ -507,7 +536,7 @@ export default function App() {
             </button>
           </section>
 
-          <table className="chamada">
+          <div className="tabela-rolavel"><table className="chamada">
             <thead><tr><th>#</th><th>Quando</th><th>Evento</th><th>Quem</th><th>Detalhe</th><th>Hash</th></tr></thead>
             <tbody>
               {[...estado.auditoria].reverse().slice(0, 60).map((e) => (
@@ -521,7 +550,7 @@ export default function App() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </main>
       )}
 

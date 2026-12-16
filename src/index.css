@@ -104,7 +104,8 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--lousa-clara
 .acao.secundaria { background: transparent; color: var(--lousa); border: 2px solid var(--lousa); }
 .leitor small { color: var(--tinta-suave); }
 
-table.chamada { width: 100%; border-collapse: collapse; background: var(--branco); }
+.tabela-rolavel { overflow-x: auto; max-width: 100%; }
+table.chamada { width: 100%; min-width: 560px; border-collapse: collapse; background: var(--branco); }
 table.chamada th {
   text-align: left; padding: 10px 8px; border-bottom: 3px double var(--tinta);
   font-size: 13px; text-transform: uppercase; letter-spacing: 0.6px;
@@ -190,7 +191,15 @@ table.chamada tr.linha-risco td { background: #fbeae4; }
   body { background: #fff; }
 }
 @media (max-width: 720px) {
-  .topo-numeros { gap: 16px; }
+  .app { padding: 14px 10px 36px; }
+  .topo { padding: 16px; gap: 12px; }
+  .marca h1 { font-size: 26px; }
+  .topo-numeros { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; width: 100%; }
+  .topo-numeros strong { font-size: 21px; }
+  .topo-numeros span { font-size: 10px; letter-spacing: 0.4px; }
+  .folha { padding: 14px; }
+  .leitor > div { flex-wrap: wrap; }
+  .leitor input { min-width: 0; max-width: none; font-size: 16px; letter-spacing: 1.5px; }
+  .leitor button { width: 100%; }
   .carimbo { width: 42px; }
-  table.chamada th:nth-child(4), table.chamada td:nth-child(4) { display: none; }
 }
