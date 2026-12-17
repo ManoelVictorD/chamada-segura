@@ -1,0 +1,7 @@
+{
+  "serve": "dist",
+  "base": "/",
+  "tools": ".",
+  "maxDiff": 0.08,
+  "estados": "chamada-segura"
+}

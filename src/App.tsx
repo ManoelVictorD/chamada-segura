@@ -216,7 +216,7 @@ export default function App() {
       <div className="app">
         <header className="topo"><div className="marca"><div>
           <h1>Chamada Segura</h1>
-          <p>Carregando os dados desta máquina…</p>
+          <p role="status" aria-busy="true">Carregando os dados desta máquina…</p>
         </div></div></header>
       </div>
     );

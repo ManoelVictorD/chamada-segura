@@ -40,6 +40,7 @@
     "@types/react-dom": "19.2.3",
     "@vitejs/plugin-react": "5.1.2",
     "@vitest/coverage-v8": "4.1.12",
+    "axe-core": "4.14.1",
     "electron": "45.7.0",
     "electron-builder": "26.18.0",
     "eslint": "9.39.1",
@@ -82,7 +83,8 @@
     "typecheck": "tsc -b --noEmit",
     "test:coverage": "vitest run --coverage",
     "test:mutation": "node scripts/mutation-check.mjs",
-    "test:performance": "node scripts/performance-budget.mjs"
+    "test:performance": "node scripts/performance-budget.mjs",
+    "qa-visual": "node scripts/qa-visual.mjs"
   },
   "version": "1.0.0"
 }
