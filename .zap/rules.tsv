@@ -1,0 +1,15 @@
+# ZAP rules (ESP-12): fail_action:true reprova alerta real; regras abaixo
+# sao headers que o GitHub Pages nao permite definir (compensacao: CSP
+# via meta, frame-buster, sem dado sensivel em cache). HIGH continua
+# reprovando no gate do workflow.
+10015	IGNORE	Cache-control: Pages nao permite header
+10020	IGNORE	Anti-clickjacking header: Pages nao permite; frame-buster
+10021	IGNORE	X-Content-Type-Options: Pages nao permite header
+10035	IGNORE	HSTS: Pages nao permite header
+10038	IGNORE	CSP header: CSP via meta no HTML
+10049	IGNORE	Storable/cacheable: conteudo publico estatico
+10050	IGNORE	Retrieved from cache: conteudo publico estatico
+10055	IGNORE	CSP directive fallback: CSP via meta
+10063	IGNORE	Permissions-Policy: Pages nao permite header
+10098	IGNORE	Cross-domain: assets publicos do proprio site
+90004	IGNORE	COEP header: Pages nao permite header
