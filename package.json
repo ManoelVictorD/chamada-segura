@@ -31,7 +31,7 @@
   "description": "Chamada escolar sem biometria (lista e cartão com código verificável offline), relatório de frequência com alerta de evasão e trilha de auditoria LGPD encadeada por hash — 100% local, grátis, em pt-BR.",
   "desktopName": "Chamada Segura",
   "devDependencies": {
-    "@eslint/js": "9.39.2",
+    "@eslint/js": "10.0.1",
     "@testing-library/dom": "10.4.2",
     "@testing-library/jest-dom": "6.9.1",
     "@testing-library/react": "16.3.0",
