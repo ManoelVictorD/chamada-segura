@@ -20,6 +20,9 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 # Permissões mínimas no nível do workflow: as escritas vivem nos jobs
 # que precisam delas (zizmor: excessive-permissions quando ficam no topo).
@@ -44,7 +47,7 @@ jobs:
           cache: npm
 
       - name: Instalar dependências
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Lint (ESLint)
         run: npm run lint
@@ -74,7 +77,7 @@ jobs:
           cache: npm
 
       - name: Instalar dependências
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       # O electron-builder precisa das bibliotecas de runtime do Electron
       # para empacotar no Linux (o pacote em si não executa o app).
@@ -124,7 +127,7 @@ jobs:
           node-version: 24.24.0
           cache: npm
       - name: Instalar dependências
-        run: npm ci
+        run: npm ci --ignore-scripts
       - name: Auditoria de dependências (npm audit)
         run: npm audit --audit-level=high
 
@@ -252,7 +255,7 @@ jobs:
           cache: npm
 
       - name: Instalar dependências
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Gerar SBOM (CycloneDX)
         run: npm sbom --sbom-format cyclonedx > sbom.cdx.json
@@ -318,7 +321,7 @@ jobs:
           cache: npm
 
       - name: Instalar dependências
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       # O Chrome vem pré-instalado no runner (ubuntu-latest). O script usa
       # o Playwright (playwright-core, devDependency) com esse binário —
@@ -368,7 +371,7 @@ jobs:
         with:
           node-version: 24.24.0
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Confirmar Chrome pré-instalado no runner
         run: |
           command -v google-chrome || command -v chromium || command -v chromium-browser || { echo "Chrome/Chromium não encontrado no runner"; exit 1; }
@@ -394,7 +397,7 @@ jobs:
         with:
           node-version: 24.24.0
           cache: npm
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run build:web
       - name: Confirmar Chrome pré-instalado no runner
         run: |
