@@ -25,7 +25,7 @@
   },
   "dependencies": {
     "react": "19.2.1",
-    "react-dom": "19.2.1",
+    "react-dom": "19.3.1",
     "zod": "4.6.7"
   },
   "description": "Chamada escolar sem biometria (lista e cartão com código verificável offline), relatório de frequência com alerta de evasão e trilha de auditoria LGPD encadeada por hash — 100% local, grátis, em pt-BR.",
@@ -37,7 +37,7 @@
     "@testing-library/react": "16.3.0",
     "@types/node": "24.10.1",
     "@types/react": "19.2.7",
-    "@types/react-dom": "19.2.3",
+    "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "5.1.2",
     "@vitest/coverage-v8": "4.1.12",
     "axe-core": "4.14.1",
