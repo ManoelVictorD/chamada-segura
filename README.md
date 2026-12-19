@@ -8,6 +8,10 @@ Nenhuma requisição de rede é feita pelo aplicativo.
 ▶ **Demonstração no navegador:** https://manoelvictord.github.io/chamada-segura/
 (dados 100% fictícios, ficam só no seu navegador)
 
+## Captura de tela
+
+![Captura de tela da interface do projeto](tests/visual-baselines/desktop.png)
+
 ## Por que este projeto existe
 
 Em novembro de 2026, a **ANPD suspendeu o uso de biometria para registro de
