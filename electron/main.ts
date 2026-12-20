@@ -8,7 +8,7 @@
 // gravação é recusada. O renderer nunca toca o disco: IPC validado aqui
 // (remetente + Zod). Nenhuma requisição de rede é feita pelo app.
 
-import { app, BrowserWindow, ipcMain, safeStorage, session, shell } from 'electron';
+import { app, BrowserWindow, crashReporter, ipcMain, safeStorage, session, shell } from 'electron';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import {
@@ -19,6 +19,12 @@ import {
 import { join } from 'node:path';
 import { criarAncora, verificarTrilha } from '../src/lib/auditoria';
 import { estadoSchema } from '../src/lib/validate';
+
+// Relatório de falha local (A128, ESP-08): o minidump fica no disco do
+// usuário, na pasta de dados do app. uploadToServer false significa
+// nenhum envio, nunca; envio futuro só com opt-in explícito do usuário,
+// que não existe hoje. Nada sai da máquina.
+crashReporter.start({ submitURL: '', uploadToServer: false, compress: true });
 
 const LIMITE_ESTADO_BYTES = 64 * 1024 * 1024;
 let janelaPrincipal: BrowserWindow | null = null;
