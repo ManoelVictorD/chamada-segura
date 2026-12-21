@@ -24,3 +24,8 @@
   SECURITY.md; encarregado/DPO responde por esse canal.
 - IA Aplicada: quando houver modelo/IA, a interface declara uso,
   limites e revisão humana para decisão sobre pessoa.
+- **Atualização do app desktop:** o aplicativo empacotado consulta as
+  Releases do GitHub para verificar versão nova (electron-updater).
+  A requisição leva o endereço IP e a versão do app ao GitHub, sem
+  nenhum dado do estado local, que nunca sai da máquina. A demo web
+  não faz essa consulta.

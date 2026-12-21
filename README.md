@@ -2,8 +2,9 @@
 
 **Frequência escolar sem biometria** — lista de chamada, cartão do aluno com
 código verificável offline, relatório de frequência com alerta de evasão e
-trilha de auditoria LGPD encadeada por hash. **100% local, gratuito, em pt-BR.**
-Nenhuma requisição de rede é feita pelo aplicativo.
+trilha de auditoria LGPD encadeada por hash. **Local, gratuito, em pt-BR.**
+A única requisição de rede do app empacotado é a checagem de
+atualização nas Releases do GitHub, sem dado de aluno.
 
 ▶ **Demonstração no navegador:** https://manoelvictord.github.io/chamada-segura/
 (dados 100% fictícios, ficam só no seu navegador)

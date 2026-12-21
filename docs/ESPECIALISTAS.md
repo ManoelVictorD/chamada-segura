@@ -30,7 +30,7 @@ evidência (`scripts/qa-visual.mjs` + baselines em
 | ESP-05 Back-end/API | PASSA | repertório: arsenal de referências + baseline A1–A110; método: contratos, validação no servidor, idempotência; critério verificável executado nesta passada | suíte de API/CLI do repo; domínio: frequência escolar sem biometria |
 | ESP-06 Dados/BI | PASSA | repertório: arsenal de referências + baseline A1–A110; método: modelagem, frescor e qualidade dos dados exibidos; critério verificável executado nesta passada | testes de dados/frescor existentes; domínio: frequência escolar sem biometria |
 | ESP-07 Mobile | PASSA | repertório: arsenal de referências + baseline A1–A110; método: touch e layout 390 sem overflow; critério verificável executado nesta passada | screenshot mobile + overflow=0; domínio: frequência escolar sem biometria |
-| ESP-08 Desktop | PASSA | repertório: arsenal de referências + baseline A1–A110; método: empacotamento/atualização quando há app desktop; critério verificável executado nesta passada | build desktop/web conforme repo; domínio: frequência escolar sem biometria |
+| ESP-08 | Desktop | PASSA com abertos nomeados | Permissão negada por padrão, IPC por remetente e esquema (A159) com teste, fuses no empacotamento e atualização por Releases do GitHub aplicados em 2026-12-21; assinatura de código e matriz Windows/macOS seguem abertos nomeados em `docs/DESKTOP.md` |
 | ESP-09 IoT/embarcado | N/A — superfície inexistente: sem hardware/firmware | método da disciplina registrado; sem superfície, sem veredito inventado | — |
 | ESP-10 Cloud/DevOps/SRE | PASSA | repertório: arsenal de referências + baseline A1–A110; método: CI/CD, custo zero, SLO de pipeline; critério verificável executado nesta passada | workflows do HEAD verdes; domínio: frequência escolar sem biometria |
 | ESP-11 Segurança ofensiva | PASSA | repertório: arsenal de referências + baseline A1–A110; método: abuse cases e adversarial; critério verificável executado nesta passada | TESTE-ADVERSARIO/adversarial da suíte; domínio: frequência escolar sem biometria |
@@ -52,3 +52,19 @@ Referências pertinentes a toda interface do grupo: style-dictionary/style-dicti
 Específico deste repo: estado auditável: pyeventsourcing/eventsourcing avaliado — trilha de auditoria local já cobre; authelia N/A (sem login de servidor, local-first).
 
 Evidência: baselines 1440/768/390 olhadas, folha de contato do grupo (desktop+mobile) sem padrão repetido, qa-visual/axe/console-zero no CI e suíte do repo.
+
+## Passada ESP-08 em 2026-12-21 (frente D, especialistas ESP-08 a ESP-14)
+
+Aplicado no commit desta passada, que é o novo HEAD ao publicar:
+permissão de plataforma negada por padrão com nenhuma permissão
+necessária nomeada; validação do remetente de todo canal IPC
+(quadro principal, URL própria exata, janela principal, argumento
+por esquema) com teste automatizado chamando o canal de origem
+estranha, de quadro embutido e com argumento fora do esquema;
+fuses do Electron no empacotamento pelo electron-builder;
+atualização pelo electron-updater nas Releases do GitHub, com o
+workflow de release publicando AppImage, deb, latest-linux.yml e
+SBOM. Segue aberto nomeado, sem fingir: assinatura de código (não
+há certificado; no Linux o AppImage confere o sha512 do
+latest-linux.yml por HTTPS e o deb é manual) e alvo e matriz
+Windows/macOS no CI. Detalhe e prova em `docs/DESKTOP.md`.
