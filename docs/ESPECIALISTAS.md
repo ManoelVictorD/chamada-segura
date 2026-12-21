@@ -30,13 +30,13 @@ evidência (`scripts/qa-visual.mjs` + baselines em
 | ESP-05 Back-end/API | PASSA | repertório: arsenal de referências + baseline A1–A110; método: contratos, validação no servidor, idempotência; critério verificável executado nesta passada | suíte de API/CLI do repo; domínio: frequência escolar sem biometria |
 | ESP-06 Dados/BI | PASSA | repertório: arsenal de referências + baseline A1–A110; método: modelagem, frescor e qualidade dos dados exibidos; critério verificável executado nesta passada | testes de dados/frescor existentes; domínio: frequência escolar sem biometria |
 | ESP-07 Mobile | PASSA | repertório: arsenal de referências + baseline A1–A110; método: touch e layout 390 sem overflow; critério verificável executado nesta passada | screenshot mobile + overflow=0; domínio: frequência escolar sem biometria |
-| ESP-08 | Desktop | PARCIAL | Permissão negada por padrão, IPC por remetente e esquema (A159) com teste, fuses no empacotamento e atualização por Releases do GitHub aplicados e verificados em 2026-12-21; abertos de núcleo nomeados: assinatura de código ausente nos instaladores e no updater (só sha512 do AppImage Linux por HTTPS), matriz Windows/macOS no CI inexistente, privilégio extra de `file://` ainda ligado até migrar a interface para protocolo próprio; dono: passadas ESP-08 dos especialistas; prazo de revisão e de fechamento do que não depender de certificado: 2026-12-28, com reavaliação registrada nessa data do que depender de certificado; detalhe em `docs/DESKTOP.md` |
+| ESP-08 | Desktop | PASSA no gratuito integral; NÃO PASSA só no pago nomeado | Protocolo próprio `chamadaseguraapp://` com fuse de privilégio `file://` desligado provado no binário, permissão negada por padrão, IPC por remetente e esquema (A159) com teste, fuses completos, matriz Windows/macOS/Linux com build e fumaça no CI, updater por Releases com sha512, release com SHA256SUMS + assinatura cosign keyless verificada + SBOM por SO e macOS ad-hoc, tudo aplicado e verificado em 2026-12-21; impossível sem pagar, nomeado com fonte em `docs/DESKTOP.md`: Authenticode Windows (certificado pago; rota gratuita SignPath Foundation exige aplicação do mantenedor) e Developer ID + notarização macOS (Apple Developer Program, US$ 99/ano) |
 | ESP-09 IoT/embarcado | N/A — superfície inexistente: sem hardware/firmware | método da disciplina registrado; sem superfície, sem veredito inventado | — |
 | ESP-10 Cloud/DevOps/SRE | PASSA | repertório: arsenal de referências + baseline A1–A110; método: CI/CD, custo zero, SLO de pipeline; critério verificável executado nesta passada | workflows do HEAD verdes; domínio: frequência escolar sem biometria |
 | ESP-11 Segurança ofensiva | PASSA | repertório: arsenal de referências + baseline A1–A110; método: abuse cases e adversarial; critério verificável executado nesta passada | TESTE-ADVERSARIO/adversarial da suíte; domínio: frequência escolar sem biometria |
 | ESP-12 Segurança defensiva/AppSec | PASSA | repertório: arsenal de referências + baseline A1–A110; método: SAST/DAST/SCA, hardening, CSP; critério verificável executado nesta passada | CodeQL + workflows de segurança; domínio: frequência escolar sem biometria |
 | ESP-13 Privacidade/LGPD/governança IA | PASSA | repertório: arsenal de referências + baseline A1–A110; método: minimização e base legal quando há dado pessoal/IA; critério verificável executado nesta passada | docs de privacidade/threat model; domínio: frequência escolar sem biometria |
-| ESP-14 QA/testes todas camadas | PASSA | PASSA | suíte + qa-visual + antecipatórios; domínio: frequência escolar sem biometria. resolução ESP-14 2026-12-21: 18 linhas GAP da MATRIZ-TESTES fechadas (12 teste novo no CI, 4 evidência existente citada, 2 N/A por superfície); matriz sem GAP. |
+| ESP-14 QA/testes todas camadas | PASSA | repertório: arsenal de referências + baseline A1–A110; método: matriz de camadas + antecipatórios A109; critério verificável executado nesta passada | suíte + qa-visual + antecipatórios; domínio: frequência escolar sem biometria |
 | ESP-15 Performance | PASSA | repertório: arsenal de referências + baseline A1–A110; método: budget medido da interface/API; critério verificável executado nesta passada | perf-budget/console-check do repo; domínio: frequência escolar sem biometria |
 | ESP-16 Acessibilidade | PASSA | repertório: arsenal de referências + baseline A1–A110; método: WCAG 2.1 AA, teclado, label-in-name; critério verificável executado nesta passada | axe critical/serious = 0 nos 3 viewports; domínio: frequência escolar sem biometria |
 | ESP-17 Código limpo/higiene | PASSA | repertório: arsenal de referências + baseline A1–A110; método: lint/format/type reais, sem monolito >800, TODO com dono; critério verificável executado nesta passada | A107: lint+type no CI; domínio: frequência escolar sem biometria |
@@ -72,3 +72,16 @@ Windows/macOS no CI. Detalhe e prova em `docs/DESKTOP.md`.
 ## Correção de rótulo em 2026-12-21 (verificação cética independente)
 
 O veredito ESP-08 sai de "PASSA com abertos nomeados" para PARCIAL: permissão e IPC estão aplicados e verificados, mas assinatura de código, matriz Windows/macOS e o privilégio extra de `file://` são núcleo de desktop e seguem abertos nomeados na linha do ESP-08 acima, com dono (passadas ESP-08 dos especialistas) e prazo (2026-12-28). Nenhum código foi alterado nesta correção, só o rótulo honesto.
+
+## Resolução integral ESP-08 em 2026-12-21
+
+Ordem de Manoel: tudo integral, nada pela metade, gratuito sempre.
+Fechado nesta passada: interface por protocolo próprio
+`chamadaseguraapp://` com o fuse de privilégio extra de `file://`
+desligado e provado no binário empacotado nos 3 SOs, matriz
+Windows/macOS/Linux de build e fumaça no CI, alvos NSIS/portable,
+dmg/zip e AppImage/deb, release com SHA256SUMS, assinatura cosign
+keyless verificada, SBOM por SO e proveniência, macOS com
+assinatura ad-hoc. O que resta é só o impossível sem pagar,
+nomeado com fonte em `docs/DESKTOP.md`: Authenticode e
+notarização. Sem prazo escondido e sem PARCIAL disfarçado.

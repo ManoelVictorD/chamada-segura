@@ -15,7 +15,7 @@ import {
   type EventoIpc,
 } from '../ipcSeguranca';
 
-const URL_PROPRIA = 'file:///app/dist/index.html';
+const URL_PROPRIA = 'chamadaseguraapp://app/index.html';
 const sender = { id: 'janela-principal' };
 
 function eventoLegitimo(): EventoIpc {

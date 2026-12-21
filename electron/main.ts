@@ -10,7 +10,6 @@
 
 import { app, BrowserWindow, crashReporter, ipcMain, safeStorage, session, shell } from 'electron';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { pathToFileURL } from 'node:url';
 import {
   chmodSync, closeSync, constants, copyFileSync, fchmodSync, fsyncSync,
   fstatSync, ftruncateSync, mkdirSync, openSync, readFileSync, readSync,
@@ -18,6 +17,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { autoUpdater } from 'electron-updater';
+import { instalarProtocoloApp, registrarEsquemaApp, URL_APP } from './protocolo';
 import {
   canalProtegido, esquemaDeUmArgumento, esquemaSemArgumentos,
   permissaoConcedida, urlSemFragmento,
@@ -131,7 +131,7 @@ function gravarAtomico(caminho: string, conteudo: string): void {
 const PERMISSOES_NECESSARIAS: readonly string[] = [];
 
 function urlPropria(): string {
-  return pathToFileURL(join(__dirname, '..', '..', 'dist', 'index.html')).href;
+  return URL_APP;
 }
 
 function senderEsperado(): unknown {
@@ -198,7 +198,7 @@ function criarJanela(): void {
 
   // Navegação só para o próprio index.html (reload permitido); qualquer
   // outro file:// ou esquema é recusado (auditoria quíntupla 15/12).
-  const urlPropria = pathToFileURL(join(__dirname, '..', '..', 'dist', 'index.html')).href;
+  const urlPropria = URL_APP;
   janela.webContents.on('will-navigate', (evento, url) => {
     if (url !== urlPropria) evento.preventDefault();
   });
@@ -215,7 +215,7 @@ function criarJanela(): void {
     return { action: 'deny' };
   });
 
-  void janela.loadFile(join(__dirname, '..', '..', 'dist', 'index.html'));
+  void janela.loadURL(URL_APP);
 }
 
 if (!app.requestSingleInstanceLock()) {
@@ -228,7 +228,10 @@ if (!app.requestSingleInstanceLock()) {
     }
   });
 
-  app.whenReady().then(() => {
+  registrarEsquemaApp();
+
+app.whenReady().then(() => {
+  instalarProtocoloApp();
     registrarPermissoesNegadasPorPadrao();
     session.defaultSession.webRequest.onHeadersReceived((detalhes, callback) => {
       callback({
