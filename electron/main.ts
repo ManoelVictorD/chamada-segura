@@ -205,8 +205,12 @@ function criarJanela(): void {
   janela.webContents.setWindowOpenHandler(({ url }) => {
     try {
       const parsed = new URL(url);
+      // Destino nomeado exato (ESP-08, 2026-12-25): o caminho do
+      // repositório ou um caminho abaixo dele. Prefixo puro aceitaria
+      // um repositório vizinho de nome parecido.
       if (parsed.protocol === 'https:' && parsed.hostname === 'github.com'
-        && parsed.pathname.startsWith('/ManoelVictorD/chamada-segura')) {
+        && (parsed.pathname === '/ManoelVictorD/chamada-segura'
+          || parsed.pathname.startsWith('/ManoelVictorD/chamada-segura/'))) {
         void shell.openExternal(url);
       }
     } catch {

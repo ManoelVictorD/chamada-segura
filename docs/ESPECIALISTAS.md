@@ -89,3 +89,45 @@ notarização. Sem prazo escondido e sem PARCIAL disfarçado.
 ## ESP-20: runbook e taxa de queima (2026-12-22)
 
 Procedimento de incidente deste projeto em [`docs/RUNBOOK.md`](RUNBOOK.md): sintomas reais da stack, onde olhar logs, métricas e health, diagnóstico passo a passo, mitigação, rollback, alerta por taxa de queima do orçamento de erro do SLO de 99% (14,4x em 1 h/5 min e 6x em 6 h/30 min, com a tradução para a medição real do projeto), escalação e pós-incidente. Gate executável no CI em `src/lib/__tests__/runbook-esp20.test.ts` cobra as seções obrigatórias e os limiares numéricos.
+
+## Passada ESP-08 a ESP-14 de 2026-12-25 (baseline A175)
+
+HEAD base conferido ao vivo antes da aplicação:
+`0b68eedf7bfb75737faf897cdfbc291377958469`. Produto: frequência escolar local, sem biometria, com aplicativo desktop Electron e demo web. N/A só por superfície
+inexistente nomeada na própria linha; nenhum repositório pulado.
+
+| Disciplina | Veredito | Decisão e evidência |
+|---|---|---|
+| ESP-08 | PASSA | shell.openExternal só para https em github.com no caminho exato do repositório, com negação padrão e will-navigate restrito à URL própria; prefixo apertado nesta passada para não aceitar repositório vizinho de nome parecido |
+| ESP-09 | N/A | sem firmware, dispositivo ou produto IoT; o cartão de chamada é código impresso, sem hardware conectado |
+| ESP-10 | PASSA | seção de comando de incidente acrescentada em docs/INCIDENT-RESPONSE.md |
+| ESP-11 | N/A | sem servidor HTTP próprio, host virtual, link absoluto gerado, cache compartilhado ou redefinição de senha; o desktop usa protocolo próprio chamadaseguraapp |
+| ESP-12 | PASSA | linha de base por ajuste registrada nesta seção e conferida contra electron/main.ts, electron/protocolo.ts e src/lib/validate.ts |
+| ESP-13 | PASSA | PRIVACY.md ganhou direitos do art. 18, canal, gratuidade e registro, com a escola como controladora e exportação do titular já existente em exportarTitular |
+| ESP-14 | PASSA | src/lib/__tests__/tabela-decisao-esp14.test.ts executa 8/8 colunas viáveis de resumirAluno |
+
+Referências: ESP-08 Electron, abertura externa validada só para
+protocolo e destino nomeados. ESP-09 ETSI EN 303 645, item 5.2,
+política pública de divulgação de vulnerabilidade de IoT. ESP-10
+Google SRE Workbook, comando de incidente com papéis nomeados.
+ESP-11 OWASP WSTG-INPV-17, injeção no cabeçalho Host. ESP-12 NIST
+SSDF PW.9, configuração segura por padrão. ESP-13 LGPD art. 18,
+direitos do titular sem custo. ESP-14 ISTQB, item 4.2.3, tabela de
+decisão com cobertura medida pelas colunas viáveis.
+
+### Linha de base de configuração segura por padrão (ESP-12)
+
+Conferida contra o código neste HEAD. Ajuste que sair desta linha
+exige atualizar esta tabela na mesma passada.
+
+| Ajuste | Valor padrão neste produto | Por que é o padrão seguro |
+|---|---|---|
+| Janela desktop | webPreferences com contextIsolation ligado, nodeIntegration desligado e sandbox ligado em electron/main.ts | a interface não tem acesso direto ao Node nem ao sistema |
+| Abertura externa | setWindowOpenHandler só abre https em github.com no caminho do próprio repositório e nega todo o resto; will-navigate só aceita a URL própria do aplicativo | link externo fora da lista nomeada não abre |
+| Rede e embutimento | CSP do protocolo próprio com default-src 'none', connect-src 'none', worker-src 'none' e frame-ancestors 'none' | sem rede, sem worker e sem embutimento |
+| Importação de alunos | importarAlunosCsv limita a 5000 alunos por importação e valida nome, matrícula e turma por schema | arquivo gigante ou linha inválida não entra no estado |
+| Atualização | autoDownload e autoInstallOnAppQuit ligados no electron-updater, a partir das Releases do repositório | atualização só da fonte nomeada; registrada aqui como ajuste consciente |
+
+### Tabela de decisão (ESP-14)
+
+resumirAluno em src/lib/frequencia.ts: condições dias letivos de pelo menos 4, percentual de presença abaixo de 75, sequência atual de pelo menos 3 faltas e última falta recente em até 30 dias. Colunas viáveis exercidas: 8 de 8 combinações montadas (sem alerta, cada alerta isolado, os dois alertas juntos, sequência antiga sem recência, poucos dias sem alerta legal e presença por atraso e justificado). Cobertura medida: 8/8 colunas executadas em src/lib/__tests__/tabela-decisao-esp14.test.ts, que também confere a lista nomeada de abertura externa em electron/main.ts.
