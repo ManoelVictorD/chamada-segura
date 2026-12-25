@@ -16,25 +16,41 @@
 
 ## Comando de incidente (ESP-10, 2026-12-25)
 
-Referência: Google SRE Workbook, capítulo de gestão de incidentes.
-Vale para o incidente típico deste produto: segredo do cartão de chamada vazado, estado local de uma escola corrompido, dependência do Electron comprometida ou atualização desktop adulterada.
+Aqui o dado em risco é frequência de aluno: lista de chamada,
+cartão com código verificável offline, relatório de evasão e a
+trilha de auditoria encadeada por hash, tudo guardado localmente
+no aplicativo Electron da escola. Incidente é qualquer fato que
+ponha em dúvida quem estava presente, exponha nome de aluno ou
+quebre a cadeia de hash que prova a trilha.
 
-| Papel | Quem assume | Responsabilidade neste produto |
-|---|---|---|
-| Comandante do incidente | Manoel Victor Duarte, mantenedor | Abre o incidente, classifica a gravidade, decide conter, corrigir ou tirar do ar e declara o encerramento |
-| Operações | Manoel Victor Duarte, em turno separado do comando | Executa a contenção e a correção, roda os testes e confere o resultado ao vivo |
-| Comunicação | Manoel Victor Duarte, em turno separado da operação | Avisa quem usa pelo canal do SECURITY.md e pelo registro público do repositório, dizendo o que houve, o que já foi feito e o que a pessoa deve fazer |
+Sinais que abrem o comando: relato da escola pelo canal do
+`SECURITY.md`, falha de verificação do código do cartão em uso
+real, divergência entre relatório exportado e chamada registrada,
+ou alerta de dependência vulnerável no Electron. O limiar é
+baixo de propósito: um único registro de frequência adulterado ou
+um nome exposto fora do aparelho já declara incidente, porque a
+escola é a controladora e precisa responder às famílias.
 
-Como é uma pessoa só, os três papéis nunca são exercidos ao mesmo
-tempo: primeiro o comando decide e registra, depois a operação
-executa, depois a comunicação avisa. Se outra pessoa entrar no
-projeto, cada papel passa a ter nome próprio nesta tabela antes de
-qualquer incidente.
+Papéis nomeados, exercidos em sequência por Manoel Victor Duarte:
 
-Documento vivo do estado: enquanto o incidente estiver aberto, o
-comandante mantém uma única nota datada no repositório, com hora de
-abertura, fato confirmado na fonte, gravidade, decisão tomada,
-próxima ação e hora da próxima atualização. Alerta de ferramenta não
-abre incidente sozinho: o fato é confirmado na fonte antes de
-qualquer comunicação. O encerramento exige correção publicada,
-conferência ao vivo e registro de causa e prevenção nova, se houver.
+- Comandante: decide suspender a versão afetada, orienta a escola
+  a voltar ao papel enquanto durar a dúvida e define o que será
+  comunicado às famílias, sem expor aluno nenhum na nota pública.
+- Operações: reproduz o defeito com dado fictício, corrige em
+  `electron/` ou `src/lib`, roda a suíte e publica versão nova nas
+  Releases, único canal de atualização do aplicativo empacotado.
+- Comunicação: avisa a escola pelo mesmo canal do relato, com o
+  que aconteceu, o que fazer com os registros do período e como
+  conferir a correção; a nota pública nunca traz nome de aluno.
+
+Contenção concreta: a abertura externa já é restrita ao caminho
+exato do repositório no GitHub, então link estranho não sai do
+aplicativo. Se a versão nova piorar, a reversão é reinstalar a
+release anterior, pois o dado local não muda de formato sem
+migração registrada. Registro duvidoso não é apagado: fica
+marcado na trilha para a escola decidir, preservando a prova.
+
+O documento vivo é a nota datada do incidente no repositório,
+sem dado pessoal, com abertura, fato confirmado, decisão, próxima
+ação e hora da próxima atualização. Encerra com correção
+publicada, cadeia de hash conferida e escola avisada.
