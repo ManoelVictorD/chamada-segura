@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), "../../..");
 const INVENTARIO_API: string[] = [
  "PATH /",
+ "PATH /ManoelVictorD/chamada-segura",
  "PATH /api/auth/login",
  "PATH /api/auth/me",
  "PATH /api/dashboard",
