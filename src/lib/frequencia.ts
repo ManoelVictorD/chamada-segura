@@ -182,7 +182,7 @@ export function expurgarAntigos(
   hojeIso: string,
 ): { registros: Registro[]; removidos: number } {
   if (!Number.isInteger(retencaoDias) || retencaoDias < 30 || retencaoDias > 3650) {
-    throw new RangeError(`retenção inválida (30–3650 dias): ${retencaoDias}`);
+    throw new RangeError(`retenção inválida (30 a 3650 dias): ${retencaoDias}`);
   }
   const limite = new Date(`${hojeIso}T00:00:00Z`);
   if (Number.isNaN(limite.getTime()) || limite.toISOString().slice(0, 10) !== hojeIso) {

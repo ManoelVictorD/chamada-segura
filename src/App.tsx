@@ -235,7 +235,7 @@ export default function App() {
         <div className="topo-numeros">
           <div><strong>{estado.alunos.filter((a) => a.ativo).length}</strong><span>alunos</span></div>
           <div><strong>{estado.turmas.length}</strong><span>turmas</span></div>
-          <div><strong>{resumo ? percentualBr(resumo.percentualMedio) : '—'}</strong><span>presença média</span></div>
+          <div><strong>{resumo ? percentualBr(resumo.percentualMedio) : '-'}</strong><span>presença média</span></div>
           <div className={resumo && resumo.emRisco > 0 ? 'alerta-num' : ''}>
             <strong>{resumo?.emRisco ?? 0}</strong><span>em risco de evasão</span>
           </div>
@@ -265,7 +265,7 @@ export default function App() {
               Turma
               <select value={turmaAtual.id} onChange={(e) => setTurmaId(e.target.value)}>
                 {estado.turmas.map((t) => (
-                  <option key={t.id} value={t.id}>{t.nome} — {TURNO_ROTULO[t.turno]}</option>
+                  <option key={t.id} value={t.id}>{t.nome}, {TURNO_ROTULO[t.turno]}</option>
                 ))}
               </select>
             </label>
@@ -374,7 +374,7 @@ export default function App() {
           <p className="intro">
             Cartão imprimível de cada aluno da turma {turmaAtual.nome}. O código é derivado da
             matrícula com um segredo que só existe nesta máquina: foto do cartão de outra escola
-            não funciona aqui, e nenhum dado biométrico é coletado — a alternativa que a ANPD
+            não funciona aqui, e nenhum dado biométrico é coletado, a alternativa que a ANPD
             exigiu ao suspender a biometria nas escolas do Paraná (Despacho 2/2026).
           </p>
           <label className="seletor-turma">
@@ -485,7 +485,7 @@ export default function App() {
           </table></div>
           <p className="nota">
             Frequência mínima legal: 75% da carga horária (LDB, art. 24, VI). Três faltas seguidas
-            acendem o alerta de risco de evasão para a escola agir cedo — busca ativa, não punição.
+            acendem o alerta de risco de evasão para a escola agir cedo, busca ativa, não punição.
           </p>
         </main>
       )}
@@ -497,7 +497,7 @@ export default function App() {
             <p>
               {verificacao.total} eventos encadeados por SHA-256. {verificacao.motivo}{' '}
               Alterar, apagar ou reordenar um evento quebra a cadeia. A âncora (total + hash da
-              cabeça) é conferida contra a cópia guardada fora do estado — no desktop, arquivo
+              cabeça) é conferida contra a cópia guardada fora do estado, no desktop, arquivo
               separado com HMAC; aqui, exporte a âncora e guarde fora desta máquina para detectar
               até truncamento com recomputação da cadeia.
             </p>
@@ -514,7 +514,7 @@ export default function App() {
           <section className="lgpd">
             <h2>LGPD na prática</h2>
             <ul>
-              <li><strong>Sem biometria:</strong> nenhum dado biométrico é coletado (ANPD, Despacho 2/2026 — escolas do Paraná).</li>
+              <li><strong>Sem biometria:</strong> nenhum dado biométrico é coletado (ANPD, Despacho 2/2026, escolas do Paraná).</li>
               <li><strong>Minimização:</strong> só nome, matrícula interna e turma. Sem CPF, sem foto, sem localização.</li>
               <li><strong>Local:</strong> tudo fica nesta máquina. Nenhuma requisição de rede é feita pelo app.</li>
               <li><strong>Base legal:</strong> cumprimento de obrigação legal da escola (LDB) e políticas públicas de educação (LGPD art. 7º, II e III).</li>
@@ -579,7 +579,7 @@ export default function App() {
 
       <footer className="rodape">
         <p>
-          Chamada Segura — frequência escolar sem biometria, com trilha de auditoria LGPD, 100%
+          Chamada Segura, frequência escolar sem biometria, com trilha de auditoria LGPD, 100%
           local e gratuito. IA Aplicada, Dados, Cloud, LGPD e Cybersecurity sem complicar:
           aqui, a tecnologia certa é a que coleta o mínimo.
         </p>
