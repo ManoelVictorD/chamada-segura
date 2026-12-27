@@ -58,6 +58,19 @@ export default function App() {
   const travaCartaoAte = useRef(0);
   const filaSalvamento = useRef<Promise<void>>(Promise.resolve());
   const [tela, setTela] = useState<Tela>('chamada');
+
+  // Título único por tela (WCAG 2.4.2): a secretaria sabe em que
+  // parte do sistema está sem depender só do conteúdo visível.
+  useEffect(() => {
+    const titulos: Record<Tela, string> = {
+      chamada: 'Folha de chamada: Chamada Segura',
+      cartoes: 'Cartões dos alunos: Chamada Segura',
+      relatorio: 'Relatório de frequência: Chamada Segura',
+      auditoria: 'Auditoria LGPD: Chamada Segura',
+      cadastro: 'Turmas e alunos: Chamada Segura',
+    };
+    document.title = titulos[tela];
+  }, [tela]);
   const [turmaId, setTurmaId] = useState<string>('');
   const [data, setData] = useState<string>(hojeIso());
   // Exibição pt-BR dd/mm/aaaa; estado segue ISO. O input nativo de data

@@ -131,3 +131,31 @@ exige atualizar esta tabela na mesma passada.
 ### Tabela de decisão (ESP-14)
 
 resumirAluno em src/lib/frequencia.ts: condições dias letivos de pelo menos 4, percentual de presença abaixo de 75, sequência atual de pelo menos 3 faltas e última falta recente em até 30 dias. Colunas viáveis exercidas: 8 de 8 combinações montadas (sem alerta, cada alerta isolado, os dois alertas juntos, sequência antiga sem recência, poucos dias sem alerta legal e presença por atraso e justificado). Cobertura medida: 8/8 colunas executadas em src/lib/__tests__/tabela-decisao-esp14.test.ts, que também confere a lista nomeada de abertura externa em electron/main.ts.
+
+## ESP-15 a ESP-21 (2026-12-27)
+
+- ESP-15 N/A: cartões, folha de chamada e relatório são texto e
+  forma desenhados na tela. Não há foto de aluno nem imagem de
+  conteúdo em raster, então não existe candidato honesto para
+  `srcset`; foto de criança aqui seria problema, não recurso.
+- ESP-16 PASSA, corrigido nesta passada: as cinco telas dividiam o
+  título do `index.html`. `src/App.tsx` agora nomeia cada tela em
+  `document.title`, folha de chamada, cartões, relatório, auditoria
+  LGPD e cadastro, para a secretaria saber onde está.
+- ESP-17 PASSA: varredura completa de captura vazia, incluindo
+  `scripts/qa-visual.mjs`, onde dois `unrouteAll` engoliam o erro em
+  silêncio e agora registram aviso no stderr. No produto, as capturas
+  só com comentário já explicavam o motivo, como a URL inválida
+  negada sem quebrar e o dado local corrompido que volta à
+  demonstração.
+- ESP-18 PASSA, criado nesta passada: `.env.example` registra que o
+  produto não lê variável nenhuma e lista as de QA e teste,
+  opcionais, sem valor real.
+- ESP-19 PASSA, já existia: `dependency-review` no `ci.yml` em pull
+  request, SHA completo da action e `fail-on-severity: high`,
+  conferido linha a linha nesta passada.
+- ESP-20 PASSA: `docs/SLO.md` diz quando chamar pessoa protegendo a
+  folha de chamada do dia, com o que não acorda ninguém nomeado.
+- ESP-21 N/A: frequência e risco de evasão são regra contável sobre
+  presença registrada, sem treino de modelo. Sem os dois lados,
+  treino e serviço, não há esquema para cruzar.
