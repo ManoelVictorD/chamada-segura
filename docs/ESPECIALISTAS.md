@@ -159,3 +159,11 @@ resumirAluno em src/lib/frequencia.ts: condições dias letivos de pelo menos 4,
 - ESP-21 N/A: frequência e risco de evasão são regra contável sobre
   presença registrada, sem treino de modelo. Sem os dois lados,
   treino e serviço, não há esquema para cruzar.
+- Correção pós-cético (2026-12-27): a verificação independente achou
+  a gravação do estado em `src/App.tsx` terminando em captura
+  silenciosa, sem comentário nem registro, contra o ESP-17 declarado
+  acima. Agora a falha ao salvar avisa na tela da secretaria que o
+  estado ainda não persistiu e que a próxima alteração tenta gravar
+  de novo pela mesma fila, com o console do produto silencioso.
+  Varredura ampla refeita no repo inteiro, incluindo `scripts/`:
+  zero captura vazia ou silenciosa sem justificativa no lugar.

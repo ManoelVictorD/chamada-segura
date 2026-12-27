@@ -160,7 +160,13 @@ export default function App() {
         // Web: só envelope cifrado (AES-GCM + chave no IndexedDB).
         localStorage.setItem(CHAVE_LOCAL, await cifrarEstado(retrato));
       }
-    }).catch(() => undefined);
+    }).catch(() => {
+      // Falha ao gravar não some em silêncio: a folha segue na tela,
+      // mas a secretaria é avisada de que ainda não persistiu e a
+      // próxima alteração tenta gravar de novo pela mesma fila.
+      // Console do produto segue silencioso (A39); o aviso vai na tela.
+      setAviso('Não foi possível salvar o estado agora. A próxima alteração tenta gravar de novo.');
+    });
   }, [estado, carregado]);
 
   function aplicar(novo: Estado, tipo: Parameters<typeof registrarEvento>[1], detalhe: string) {
